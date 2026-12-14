@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>7 Mile House Order Builder</title>
 <style>
@@ -199,6 +200,21 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
 .note{font-size:12px; color:var(--ink-dim); line-height:1.5; margin-top:4px}
 .badge{display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--brass-ink); background:var(--brass); padding:3px 8px; border-radius:6px; margin-left:8px; vertical-align:middle}
 .stepper button:disabled{opacity:.35; cursor:not-allowed}
+.addr-line{display:flex; gap:8px; margin-top:6px}
+.addr-line input{flex:1 1 auto; min-width:0}
+.addr-btn{font:inherit; font-weight:700; font-size:13.5px; background:var(--brick); color:var(--brick-ink); border:none; border-radius:8px; padding:8px 16px; cursor:pointer; white-space:nowrap}
+.addr-btn:disabled{opacity:.5; cursor:wait}
+.addr-status{font-size:13px; line-height:1.5; margin-top:8px; color:var(--ink-dim)}
+.addr-status.ok{color:var(--good)}
+.addr-status.bad{color:var(--warn); font-weight:600}
+.req-tag{color:var(--warn); font-weight:700}
+#addr-manual-wrap{margin-top:8px; display:none}
+/* embedded mode (parent page sends viewport info) */
+html.embedded .ticket{position:absolute; bottom:auto}
+html.embedded .modal-overlay{position:absolute; inset:auto; left:0; right:0}
+html.embedded .viewbar, html.embedded .jumpnav{position:relative; top:auto}
+html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
+@media (max-width:520px){ .addr-line{flex-direction:column} }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap">
 
@@ -216,13 +232,24 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
       <button class="opt" data-service="dropoff"><strong>Drop-off</strong><span>Delivery fee applies &middot; $300 min</span></button>
       <button class="opt" data-service="fullservice"><strong>Full Service</strong><span>Staff &amp; setup included &middot; $1,500 min</span></button>
     </div>
-    <div id="distance-row" class="inline" style="margin-top:12px; display:none">
-      <label class="field">Distance from 2800 Bayshore Blvd, Brisbane
-        <select id="distance-select">
-          <option value="within10">Within 10 miles</option>
-          <option value="over10">11&ndash;40 miles</option>
-        </select>
+    <div id="distance-row" style="margin-top:14px; display:none">
+      <label class="field" for="addr-input" style="display:block; font-weight:600">Delivery / event address <span class="req-tag">*required</span>
+        <span class="note" style="display:block; font-weight:400; margin-top:2px">We use this to calculate your delivery fee (distance from 2800 Bayshore Blvd, Brisbane).</span>
       </label>
+      <div class="addr-line">
+        <input type="text" id="addr-input" placeholder="Street address, city, state" autocomplete="street-address">
+        <button type="button" class="addr-btn" id="addr-btn">Calculate distance</button>
+      </div>
+      <div class="addr-status" id="addr-status" role="status" aria-live="polite"></div>
+      <div id="addr-manual-wrap">
+        <label class="field" style="display:block">Or choose the distance yourself
+          <select id="distance-select">
+            <option value="">Select distance&hellip;</option>
+            <option value="within10">Within 10 miles</option>
+            <option value="over10">11&ndash;40 miles</option>
+          </select>
+        </label>
+      </div>
     </div>
   </div>
 
@@ -844,7 +871,7 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
 
   // ---------------- STATE ----------------
   var state = {
-    service: null, distance: "within10", order: "alacarte", guests: 25,
+    service: null, distance: null, distMiles: null, distManual: false, distAddr: "", order: "alacarte", guests: 25,
     cart: {}, // key -> {name, sizeLabel, unitPrice, qty, baseName}
     disp: {settings:0, sternos:0, chafing:0, cloth:0},
     view: "menu"
@@ -856,11 +883,96 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     btn.addEventListener("click", function(){
       state.service = btn.getAttribute("data-service");
       serviceOpts.forEach(function(b){ b.setAttribute("aria-pressed", b===btn ? "true":"false"); });
-      document.getElementById("distance-row").style.display = (state.service==="dropoff"||state.service==="fullservice") ? "flex" : "none";
+      document.getElementById("distance-row").style.display = (state.service==="dropoff"||state.service==="fullservice") ? "block" : "none";
       render();
     });
   });
-  document.getElementById("distance-select").addEventListener("change", function(e){ state.distance = e.target.value; render(); });
+
+  // ---------------- Delivery address -> distance ----------------
+  var ORIGIN_ADDR = "2800 Bayshore Blvd, Brisbane, CA 94005";
+  var ORIGIN_FALLBACK = {lat:37.7050, lon:-122.4030}; // approximate, used only if the origin lookup fails
+  var MAX_MILES = 40, NEAR_MILES = 10;
+  var addrInput = document.getElementById("addr-input"), addrBtn = document.getElementById("addr-btn"),
+      addrStatus = document.getElementById("addr-status"), manualWrap = document.getElementById("addr-manual-wrap"),
+      distSelect = document.getElementById("distance-select");
+  var lastAutoLocation = "";
+
+  function setStatus(msg, cls){ addrStatus.textContent = msg; addrStatus.className = "addr-status" + (cls ? " "+cls : ""); }
+  function fetchJSON(url, ms){
+    var ctl = (typeof AbortController!=="undefined") ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function(){ ctl.abort(); }, ms||9000) : null;
+    return fetch(url, ctl ? {signal:ctl.signal, headers:{"Accept":"application/json"}} : {headers:{"Accept":"application/json"}})
+      .then(function(r){ if(timer) clearTimeout(timer); if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); },
+            function(e){ if(timer) clearTimeout(timer); throw e; });
+  }
+  function geocode(q){
+    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&addressdetails=0"
+      + "&viewbox=-123.6,38.9,-121.0,36.6&q=" + encodeURIComponent(q);
+    return fetchJSON(url).then(function(a){
+      if(!a || !a.length) return null;
+      return {lat:parseFloat(a[0].lat), lon:parseFloat(a[0].lon), label:a[0].display_name};
+    });
+  }
+  function haversineMiles(a,b){
+    var R=3958.8, rad=Math.PI/180, dLat=(b.lat-a.lat)*rad, dLon=(b.lon-a.lon)*rad;
+    var h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)*Math.sin(dLon/2);
+    return 2*R*Math.asin(Math.sqrt(h));
+  }
+  function drivingMiles(a,b){
+    var url = "https://router.project-osrm.org/route/v1/driving/"+a.lon+","+a.lat+";"+b.lon+","+b.lat+"?overview=false";
+    return fetchJSON(url).then(function(r){
+      if(r && r.routes && r.routes[0] && typeof r.routes[0].distance==="number") return {miles:r.routes[0].distance/1609.344, driving:true};
+      throw new Error("no route");
+    }).catch(function(){
+      return {miles: haversineMiles(a,b)*1.25, driving:false}; // straight-line x1.25 as a driving estimate
+    });
+  }
+  function getOrigin(){
+    return geocode(ORIGIN_ADDR).then(function(g){ return g || ORIGIN_FALLBACK; }, function(){ return ORIGIN_FALLBACK; });
+  }
+  function showManual(){ manualWrap.style.display = "block"; }
+  function clearDistance(){ state.distance = null; state.distMiles = null; state.distManual = false; state.distAddr = ""; distSelect.value = ""; }
+
+  function calcDistance(){
+    var q = addrInput.value.trim();
+    if(q.length < 6){ setStatus("Please enter the full delivery address.", "bad"); return; }
+    clearDistance(); render();
+    addrBtn.disabled = true; addrBtn.textContent = "Calculating…"; setStatus("Looking up address…");
+    geocode(q).then(function(dest){
+      if(!dest){ throw {notFound:true}; }
+      return getOrigin().then(function(o){ return drivingMiles(o, dest).then(function(d){ return {dest:dest, d:d}; }); });
+    }).then(function(res){
+      var miles = res.d.miles;
+      var shown = (Math.round(miles*10)/10).toFixed(1);
+      state.distMiles = miles; state.distAddr = q;
+      state.distance = miles <= NEAR_MILES ? "within10" : "over10";
+      if(miles > MAX_MILES){
+        setStatus("About "+shown+" miles away — that is outside our standard 40-mile range. You can still request a quote and Vanessa will confirm the delivery fee.", "bad");
+      } else {
+        setStatus("✓ About "+shown+" miles from 2800 Bayshore Blvd"+(res.d.driving ? " (driving)" : " (estimated)")+" — "+(state.distance==="within10" ? "within 10 miles." : "11–40 mile delivery rate."), "ok");
+      }
+      // prefill the quote form's location
+      var loc = document.getElementById("q-location");
+      if(loc && (!loc.value.trim() || loc.value===lastAutoLocation)){ loc.value = q; lastAutoLocation = q; }
+      render();
+    }).catch(function(err){
+      if(err && err.notFound) setStatus("We couldn't find that address. Please check it (include city and state) and try again, or choose the distance yourself below.", "bad");
+      else setStatus("We couldn't calculate the distance right now. Please try again, or choose the distance yourself below — Vanessa will confirm the final fee.", "bad");
+      showManual();
+    }).then(function(){ addrBtn.disabled = false; addrBtn.textContent = "Calculate distance"; });
+  }
+  addrBtn.addEventListener("click", calcDistance);
+  addrInput.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); calcDistance(); } });
+  addrInput.addEventListener("input", function(){
+    if(state.distance && !state.distManual){ clearDistance(); setStatus("Address changed — click “Calculate distance” to update your fee.", "bad"); render(); }
+  });
+  distSelect.addEventListener("change", function(e){
+    state.distance = e.target.value || null; state.distManual = !!e.target.value; state.distMiles = null;
+    if(state.distance) setStatus("Distance chosen manually — Vanessa will confirm the final delivery fee.", "");
+    var loc = document.getElementById("q-location");
+    if(loc && !loc.value.trim() && addrInput.value.trim()){ loc.value = addrInput.value.trim(); lastAutoLocation = loc.value; }
+    render();
+  });
 
   // ---------------- View switching ----------------
   function setView(v){
@@ -870,7 +982,7 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     document.getElementById("tab-menu").setAttribute("aria-selected", v==="menu"?"true":"false");
     document.getElementById("tab-order").setAttribute("aria-selected", v==="order"?"true":"false");
     document.getElementById("ticket-cta").textContent = v==="menu" ? "View Order" : "Add More Items";
-    window.scrollTo({top:0, behavior:"instant"});
+    scrollApp(0, false);
     render();
   }
   document.getElementById("tab-menu").addEventListener("click", function(){ setView("menu"); });
@@ -937,10 +1049,10 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     var dishes = dishTypeCount();
     var deliveryFee = 0, fullServiceFee = 0, dispCost = 0;
     if(state.service==="dropoff"){
-      deliveryFee = state.distance==="within10" ? 40 : 100;
+      deliveryFee = !state.distance ? 0 : (state.distance==="within10" ? 40 : 100);
       dispCost = disposablesCost();
     } else if(state.service==="fullservice"){
-      fullServiceFee = state.distance==="within10" ? (dishes<=8?600:800) : (dishes<=8?800:1000);
+      fullServiceFee = !state.distance ? 0 : (state.distance==="within10" ? (dishes<=8?600:800) : (dishes<=8?800:1000));
     }
     var tax = sub * TAX;
     var total = sub + deliveryFee + fullServiceFee + dispCost + tax;
@@ -969,7 +1081,13 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
       ["Event date", esc(prettyDate(date))],
       ["Event time", esc(prettyTime(time))]
     ];
-    if(state.service !== "pickup") details.push(["Location", esc(location)]);
+    if(state.service !== "pickup"){
+      details.push(["Location", esc(location)]);
+      var distTxt = state.distManual ? ((state.distance==="within10" ? "Within 10 miles" : "11\u201340 miles") + " (chosen by customer \u2014 please verify)")
+        : (state.distMiles!=null ? "About " + (Math.round(state.distMiles*10)/10).toFixed(1) + " miles from 2800 Bayshore Blvd (" + (state.distance==="within10" ? "within 10 miles" : "11\u201340 mile rate") + (state.distMiles>MAX_MILES ? " \u2014 OUTSIDE 40-MILE RANGE, confirm fee" : "") + ")" : "");
+      if(state.distAddr && state.distAddr !== location) distTxt += (distTxt ? "; " : "") + "distance calculated from: " + state.distAddr;
+      if(distTxt) details.push(["Distance", esc(distTxt)]);
+    }
     details.push(["Service", esc(SERVICE_LABELS[state.service] || "Not selected")]);
     details.push(["Guest count", esc(state.guests)]);
 
@@ -1085,6 +1203,10 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
       errEl.textContent = "Please fill in: " + missing.map(function(m){ return m[1]; }).join(", ") + ".";
       return;
     }
+    if(state.service !== "pickup" && !state.distance){
+      errEl.textContent = "Please enter your delivery address and click \u201cCalculate distance\u201d in Step 1 so we can calculate your delivery fee.";
+      return;
+    }
     errEl.textContent = "";
 
     if(typeof emailjs === "undefined"){
@@ -1177,10 +1299,10 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     var dishes = dishTypeCount();
     var deliveryFee = 0, fullServiceFee = 0, dispCost = 0;
     if(state.service==="dropoff"){
-      deliveryFee = state.distance==="within10" ? 40 : 100;
+      deliveryFee = !state.distance ? 0 : (state.distance==="within10" ? 40 : 100);
       dispCost = disposablesCost();
     } else if(state.service==="fullservice"){
-      fullServiceFee = state.distance==="within10" ? (dishes<=8?600:800) : (dishes<=8?800:1000);
+      fullServiceFee = !state.distance ? 0 : (state.distance==="within10" ? (dishes<=8?600:800) : (dishes<=8?800:1000));
     }
     var tax = sub * TAX;
     var total = sub + deliveryFee + fullServiceFee + dispCost + tax;
@@ -1198,6 +1320,7 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
 
       var breakdownParts = [];
       if(!state.service) breakdownParts.push('<div class="info-line" style="margin-bottom:6px">Choose a service type above to see delivery/service fees.</div>');
+      if((state.service==="dropoff"||state.service==="fullservice") && !state.distance) breakdownParts.push('<div class="info-line" style="margin-bottom:6px; color:var(--warn); font-weight:600">Enter your delivery address in Step 1 (Service type) to calculate your delivery/service fee.</div>');
       breakdownParts.push('<div class="breakdown-row"><span>Subtotal</span><span class="val">'+money(sub)+'</span></div>');
       if(state.service==="dropoff" && deliveryFee) breakdownParts.push('<div class="breakdown-row"><span>Delivery fee</span><span class="val">'+money(deliveryFee)+'</span></div>');
       if(state.service==="fullservice" && fullServiceFee) breakdownParts.push('<div class="breakdown-row"><span>Full service fee</span><span class="val">'+money(fullServiceFee)+'</span></div>');
@@ -1225,6 +1348,7 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     left += count+' item'+(count===1?"":"s")+' subtotal';
     if(minimum>0 && !minimumMet) left += '<br><span class="ticket-warn">Below '+money(minimum)+' minimum</span>';
     else if(!state.service) left += ' · choose a service type for fees';
+    else if((state.service==="dropoff"||state.service==="fullservice") && !state.distance) left += '<br><span class="ticket-warn">Enter delivery address for fees</span>';
     document.getElementById("ticket-left").innerHTML = left;
 
     var locField = document.getElementById("q-location-field");
@@ -1656,6 +1780,69 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     render();
     closeBarModal();
   });
+
+  // ---------------- Embedded in a parent page (Squarespace) ----------------
+  // The parent page sizes this iframe to our content height (so the page scrolls naturally,
+  // with no inner scrollbar) and tells us which slice of the iframe is visible, so the
+  // sticky bars, bottom ticket and pop-ups stay in view. Without the parent script, none of this runs.
+  var embedded = false, vp = null, lastH = 0;
+  var rootEl = document.documentElement, wrapEl = document.querySelector(".wrap"),
+      ticketEl = document.querySelector(".ticket"), viewbarEl = document.querySelector(".viewbar"),
+      jumpEl = document.querySelector(".jumpnav"), modalBoxEl = document.querySelector(".modal-box");
+  var inFrame = false; try { inFrame = window.parent !== window; } catch(e){}
+  function toParent(msg){ try { window.parent.postMessage(msg, "*"); } catch(e){} }
+  function contentHeight(){ return Math.ceil(wrapEl.getBoundingClientRect().bottom + (window.pageYOffset||0)); }
+  function postHeight(){
+    if(!inFrame) return;
+    var h = contentHeight();
+    if(h !== lastH){ lastH = h; toParent({type:"mh-height", height:h}); }
+  }
+  function scrollApp(y, smooth){
+    if(embedded){ toParent({type:"mh-scroll", y:Math.max(0,y), smooth:!!smooth}); }
+    else { window.scrollTo({top:y, behavior: smooth ? "smooth" : "instant"}); }
+  }
+  function stick(el, off){
+    if(!el || el.offsetParent===null) return;
+    var cur = el._dy || 0;
+    var natural = el.getBoundingClientRect().top - cur;
+    var dy = Math.max(0, vp.top + off - natural);
+    var maxDy = wrapEl.getBoundingClientRect().bottom - 230 - natural - el.offsetHeight;
+    dy = Math.max(0, Math.min(dy, maxDy));
+    el._dy = dy; el.style.transform = dy ? "translateY("+dy+"px)" : "";
+  }
+  function applyViewport(){
+    if(!vp) return;
+    var docH = contentHeight();
+    var top = Math.max(0, vp.top), bottom = Math.min(docH, vp.top + vp.height);
+    ticketEl.style.top = Math.max(0, bottom - ticketEl.offsetHeight) + "px";
+    barOverlay.style.top = top + "px"; barOverlay.style.height = Math.max(0, bottom - top) + "px";
+    modalBoxEl.style.maxHeight = Math.max(240, vp.height - 40) + "px";
+    var inset = vp.inset || 0;
+    stick(viewbarEl, inset);
+    stick(jumpEl, inset + viewbarEl.offsetHeight);
+  }
+  window.addEventListener("message", function(e){
+    var d = e.data;
+    if(!d || d.type !== "mh-viewport" || e.source !== window.parent) return;
+    if(!embedded){ embedded = true; rootEl.classList.add("embedded"); }
+    vp = {top:+d.top||0, height:+d.height||600, inset:+d.inset||0};
+    applyViewport();
+  });
+  if(inFrame){
+    if(typeof ResizeObserver !== "undefined"){ new ResizeObserver(function(){ postHeight(); if(vp) applyViewport(); }).observe(wrapEl); }
+    window.addEventListener("load", postHeight);
+    setInterval(postHeight, 700); // cheap safety net for late-loading fonts/images
+    toParent({type:"mh-hello"}); postHeight();
+    new MutationObserver(function(){ if(vp) applyViewport(); }).observe(barOverlay, {attributes:true, attributeFilter:["class"]});
+    if(jumpEl) jumpEl.addEventListener("click", function(e){
+      var a = e.target.closest && e.target.closest("a[href^='#']");
+      if(!a || !embedded) return;
+      var t = document.getElementById(a.getAttribute("href").slice(1));
+      if(!t) return;
+      e.preventDefault();
+      scrollApp(t.getBoundingClientRect().top + (window.pageYOffset||0) - viewbarEl.offsetHeight - jumpEl.offsetHeight - 8, true);
+    });
+  }
 
   setView("menu");
 })();
