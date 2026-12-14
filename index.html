@@ -381,10 +381,10 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
           <label class="field">Phone Number
             <input type="tel" id="q-phone" placeholder="(415) 555-0100">
           </label>
-          <label class="field">Event Date
+          <label class="field">Event Date <span style="font-weight:400; color:var(--ink-dim)">(optional)</span>
             <input type="date" id="q-date">
           </label>
-          <label class="field">Event Time
+          <label class="field">Event Time <span style="font-weight:400; color:var(--ink-dim)">(optional)</span>
             <input type="time" id="q-time">
           </label>
           <label class="field" id="q-location-field">Delivery / Event Location
@@ -398,8 +398,9 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
         <button class="ticket-cta" id="q-submit" type="button" style="margin-top:12px">Request This Quote</button>
       </div>
       <div class="quote-success" id="quote-success" style="display:none">
-        <strong>Almost done!</strong>
-        Your email app should have opened with this quote pre-filled, addressed to Vanessa with a copy to you. Just hit Send to submit it — Vanessa typically responds within 24 hours. If nothing opened, <a href="#" id="quote-mail-fallback">click here</a> to try again, or email the details directly to vanessa@7milehouse.com.
+        <strong>Quote request received!</strong>
+        Vanessa typically responds within 24 hours.
+        <span id="quote-confirm-note"></span>
       </div>
     </div>
   </div>
@@ -494,9 +495,18 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
 <script>
 (function(){
   "use strict";
+  // EmailJS settings (these are meant to be public; they are visible in any page that uses EmailJS)
+  var EMAILJS_PUBLIC_KEY = "N6EYqCptpblKot5X2";
+  var EMAILJS_SERVICE_ID = "service_7milecatering";
+  var EMAILJS_TEMPLATE_QUOTE = "template_mh7im3l";     // "Quote": goes to Vanessa
+  var EMAILJS_TEMPLATE_CONFIRM = "template_6fys8fs";   // "Quote Confirmation": goes to the customer
+  var QUOTE_TO = "vanessa@7milehouse.com";
+  if(typeof emailjs !== "undefined"){ emailjs.init({publicKey: EMAILJS_PUBLIC_KEY}); }
+
   var TAX = 0.0988;
   function money(n){ return "$" + n.toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2}); }
   function sz(){ var arr = Array.prototype.slice.call(arguments); return arr.map(function(p){ return {label:p[0], price:p[1]}; }); }
@@ -942,8 +952,8 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     lines.push("Name: " + name);
     lines.push("Email: " + email);
     lines.push("Phone: " + phone);
-    lines.push("Event date: " + date);
-    lines.push("Event time: " + time);
+    lines.push("Event date: " + (date || "Not specified"));
+    lines.push("Event time: " + (time || "Not specified"));
     if(state.service !== "pickup") lines.push("Location: " + location);
     if(desc) { lines.push(""); lines.push("Event description: " + desc); }
     lines.push("");
@@ -983,16 +993,22 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     lines.push("");
     lines.push("— Sent from the online order builder at 7milehouse.com");
 
+    var esc = function(s){
+      return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    };
+    var html = '<div style="font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.5">'
+      + lines.map(function(l){ return esc(l); }).join("<br>")
+      + '</div>';
+
     return {
-      to: "vanessa@7milehouse.com",
-      cc: email,
-      subject: "Catering Quote Request — " + (name || "New Inquiry") + (date ? " (" + date + ")" : ""),
-      body: lines.join("\n")
+      name: name,
+      email: email,
+      html: html
     };
   }
 
   document.getElementById("q-submit").addEventListener("click", function(){
-    var required = [["q-name","Full name"], ["q-email","Email"], ["q-phone","Phone number"], ["q-date","Event date"], ["q-time","Event time"]];
+    var required = [["q-name","Full name"], ["q-email","Email"], ["q-phone","Phone number"]];
     if(state.service !== "pickup") required.push(["q-location","Delivery / event location"]);
     var missing = required.filter(function(r){ return !document.getElementById(r[0]).value.trim(); });
     var errEl = document.getElementById("q-error");
@@ -1002,23 +1018,41 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     }
     errEl.textContent = "";
 
-    var mail = buildQuoteEmail();
-    var mailtoUrl = "mailto:" + encodeURIComponent(mail.to)
-      + "?cc=" + encodeURIComponent(mail.cc)
-      + "&subject=" + encodeURIComponent(mail.subject)
-      + "&body=" + encodeURIComponent(mail.body);
-    window.location.href = mailtoUrl;
+    if(typeof emailjs === "undefined"){
+      errEl.textContent = "Sorry, we couldn't send your request right now. Please email your order details to " + QUOTE_TO + " and we'll get back to you.";
+      return;
+    }
 
-    document.getElementById("quote-form-wrap").style.display = "none";
-    document.getElementById("quote-success").style.display = "block";
-  });
-  document.getElementById("quote-mail-fallback").addEventListener("click", function(e){
-    e.preventDefault();
+    var submitBtn = document.getElementById("q-submit");
+    var idleLabel = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Sending…";
+
     var mail = buildQuoteEmail();
-    window.location.href = "mailto:" + encodeURIComponent(mail.to)
-      + "?cc=" + encodeURIComponent(mail.cc)
-      + "&subject=" + encodeURIComponent(mail.subject)
-      + "&body=" + encodeURIComponent(mail.body);
+    var params = {
+      customer_name: mail.name,
+      customer_email: mail.email,
+      message: mail.html
+    };
+
+    // 1) Quote to Vanessa. If this fails, nothing reached her, so we show an error.
+    // 2) Confirmation copy to the customer. If only this one fails, the quote still went through.
+    emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_QUOTE, params)
+      .then(function(){
+        return emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_CONFIRM, params)
+          .then(function(){ return true; }, function(){ return false; });
+      })
+      .then(function(confirmSent){
+        document.getElementById("quote-confirm-note").textContent = confirmSent
+          ? "A confirmation copy is on its way to " + mail.email + " — check your spam folder if you don't see it."
+          : "We couldn't send you a confirmation copy, but Vanessa has your request.";
+        document.getElementById("quote-form-wrap").style.display = "none";
+        document.getElementById("quote-success").style.display = "block";
+      }, function(){
+        submitBtn.disabled = false;
+        submitBtn.textContent = idleLabel;
+        errEl.textContent = "Sorry, we couldn't send your request. Please try again, or email your order details to " + QUOTE_TO + ".";
+      });
   });
   document.querySelectorAll("[data-disp]").forEach(function(btn){
     btn.addEventListener("click", function(){
