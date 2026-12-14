@@ -945,65 +945,134 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     var tax = sub * TAX;
     var total = sub + deliveryFee + fullServiceFee + dispCost + tax;
     var deposit = total>0 ? (total>=1000 ? total*0.5 : 100) : 0;
-
-    var lines = [];
-    lines.push("CATERING QUOTE REQUEST — 7 MILE HOUSE");
-    lines.push("");
-    lines.push("Name: " + name);
-    lines.push("Email: " + email);
-    lines.push("Phone: " + phone);
-    lines.push("Event date: " + (date || "Not specified"));
-    lines.push("Event time: " + (time || "Not specified"));
-    if(state.service !== "pickup") lines.push("Location: " + location);
-    if(desc) { lines.push(""); lines.push("Event description: " + desc); }
-    lines.push("");
-    lines.push("Service type: " + (SERVICE_LABELS[state.service] || "—"));
-    lines.push("Guest count: " + state.guests);
-    lines.push("");
-    lines.push("ITEMS");
-    var keys = Object.keys(state.cart);
-    if(!keys.length){
-      lines.push("(no items added)");
-    } else {
-      keys.forEach(function(key){
-        var c = state.cart[key];
-        var bits = [];
-        if(c.sizeLabel) bits.push(c.sizeLabel);
-        if(c.modsLabel) bits.push(c.modsLabel);
-        var bitsStr = bits.length ? " (" + bits.join(", ") + ")" : "";
-        lines.push("- " + c.name + bitsStr + " ×" + c.qty + " — " + money(c.unitPrice*c.qty));
-      });
-    }
-    if(state.service==="dropoff"){
-      var dLines = [];
-      if(state.disp.settings) dLines.push(state.disp.settings+" place settings");
-      if(state.disp.sternos) dLines.push(state.disp.sternos+" sternos");
-      if(state.disp.chafing) dLines.push(state.disp.chafing+" chafing racks");
-      if(state.disp.cloth) dLines.push(state.disp.cloth+" cloth napkin sets");
-      if(dLines.length){ lines.push(""); lines.push("Disposables: " + dLines.join(", ")); }
-    }
-    lines.push("");
-    lines.push("Subtotal: " + money(sub));
-    if(deliveryFee) lines.push("Delivery fee: " + money(deliveryFee));
-    if(fullServiceFee) lines.push("Full service fee: " + money(fullServiceFee));
-    if(dispCost) lines.push("Disposables: " + money(dispCost));
-    lines.push("Tax (9.88%): " + money(tax));
-    lines.push("TOTAL: " + money(total));
-    lines.push("Deposit due at booking: " + money(deposit) + (total>=1000 ? " (50% of total)" : " (flat, orders under $1,000)"));
-    lines.push("");
-    lines.push("— Sent from the online order builder at 7milehouse.com");
+    var balanceRule = state.service==="fullservice" ? "1 week before the event" : "1 day before the event";
 
     var esc = function(s){
       return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
     };
-    var html = '<div style="font-family:Arial,Helvetica,sans-serif; font-size:14px; line-height:1.5">'
-      + lines.map(function(l){ return esc(l); }).join("<br>")
-      + '</div>';
+    var prettyDate = function(d){
+      if(!d) return "Not specified";
+      var p = d.split("-");
+      if(p.length !== 3) return d;
+      return new Date(+p[0], +p[1]-1, +p[2]).toLocaleDateString("en-US", {weekday:"long", year:"numeric", month:"long", day:"numeric"});
+    };
+    var prettyTime = function(t){
+      if(!t) return "Not specified";
+      var p = t.split(":"), h = +p[0];
+      return (h%12 || 12) + ":" + p[1] + " " + (h>=12 ? "PM" : "AM");
+    };
+
+    var details = [
+      ["Name", esc(name)],
+      ["Email", '<a href="mailto:' + esc(email) + '" style="color:#8c2f2f">' + esc(email) + '</a>'],
+      ["Phone", esc(phone)],
+      ["Event date", esc(prettyDate(date))],
+      ["Event time", esc(prettyTime(time))]
+    ];
+    if(state.service !== "pickup") details.push(["Location", esc(location)]);
+    details.push(["Service", esc(SERVICE_LABELS[state.service] || "Not selected")]);
+    details.push(["Guest count", esc(state.guests)]);
+
+    var items = Object.keys(state.cart).map(function(key){
+      var c = state.cart[key], bits = [];
+      if(c.sizeLabel) bits.push(c.sizeLabel);
+      if(c.modsLabel) bits.push(c.modsLabel);
+      return {name:c.name, detail:bits.join(" · "), qty:c.qty, price:c.unitPrice*c.qty};
+    });
+
+    var dispBits = [];
+    if(state.service==="dropoff"){
+      if(state.disp.settings) dispBits.push(state.disp.settings+" place settings");
+      if(state.disp.sternos) dispBits.push(state.disp.sternos+" sternos");
+      if(state.disp.chafing) dispBits.push(state.disp.chafing+" chafing racks");
+      if(state.disp.cloth) dispBits.push(state.disp.cloth+" cloth napkin sets");
+    }
+
+    var totals = [["Subtotal", money(sub)]];
+    if(deliveryFee) totals.push(["Delivery fee", money(deliveryFee)]);
+    if(fullServiceFee) totals.push(["Full service fee", money(fullServiceFee)]);
+    if(dispCost) totals.push(["Disposables", money(dispCost)]);
+    totals.push(["Tax (9.88%)", money(tax)]);
+
+    var H = 'font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:#8c2f2f; font-weight:bold; border-bottom:1px solid #e0d2bb; padding:0 0 6px';
+
+    function render(audience){
+      var isCustomer = audience === "customer";
+      var title = isCustomer ? "Your Catering Quote" : "New Catering Quote Request";
+      var intro = isCustomer
+        ? "Thank you for your interest in using 7 Mile House for your big event! We will respond to your quote within 24 hours. Here is a copy of what you submitted, for your records."
+        : "New quote request from <b>" + esc(name) + "</b>. Reply to this email to reach them directly.";
+      var footer = isCustomer
+        ? "This is a quote request, not a confirmed order. Nothing is charged until your event is booked.<br>Questions? Reply to this email or write to vanessa@7milehouse.com."
+        : "Sent from the online order builder at 7milehouse.com";
+
+      var out = [];
+      out.push('<div style="background:#f7f1e6; padding:24px 12px; font-family:Arial,Helvetica,sans-serif; color:#2b1e16">');
+      out.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e0d2bb; border-collapse:separate">');
+
+      out.push('<tr><td style="background:#8c2f2f; padding:22px 28px">'
+        + '<div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#e8c98a; font-weight:bold">7 Mile House Catering</div>'
+        + '<div style="font-family:Georgia,\'Times New Roman\',serif; font-size:26px; color:#ffffff; margin-top:6px">' + title + '</div>'
+        + '</td></tr>');
+
+      out.push('<tr><td style="padding:22px 28px 6px; font-size:15px; line-height:1.55">' + intro + '</td></tr>');
+
+      // Contact + event details
+      out.push('<tr><td style="padding:18px 28px 6px"><div style="' + H + '">' + (isCustomer ? "Your details" : "Contact and event") + '</div>'
+        + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px">'
+        + details.map(function(r){
+            return '<tr><td style="padding:5px 0; width:120px; font-size:14px; color:#6b5a4a; vertical-align:top">' + r[0]
+              + '</td><td style="padding:5px 0; font-size:14px; vertical-align:top">' + r[1] + '</td></tr>';
+          }).join("")
+        + '</table></td></tr>');
+
+      if(desc){
+        out.push('<tr><td style="padding:12px 28px 6px"><div style="' + H + '">Event notes</div>'
+          + '<div style="margin-top:8px; font-size:14px; line-height:1.55">' + esc(desc).replace(/\n/g,"<br>") + '</div></td></tr>');
+      }
+
+      // Order items
+      out.push('<tr><td style="padding:18px 28px 6px"><div style="' + H + '">Your order</div>'
+        + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:4px">'
+        + (items.length ? items.map(function(it){
+            return '<tr>'
+              + '<td style="padding:10px 0; border-bottom:1px solid #f0e6d4; font-size:14px; vertical-align:top"><b>' + esc(it.name) + '</b>'
+              + (it.detail ? '<div style="font-size:12px; color:#6b5a4a; margin-top:2px">' + esc(it.detail) + '</div>' : '') + '</td>'
+              + '<td style="padding:10px 8px; border-bottom:1px solid #f0e6d4; font-size:14px; color:#6b5a4a; vertical-align:top; white-space:nowrap">&times;' + it.qty + '</td>'
+              + '<td style="padding:10px 0; border-bottom:1px solid #f0e6d4; font-size:14px; text-align:right; vertical-align:top; white-space:nowrap">' + money(it.price) + '</td>'
+              + '</tr>';
+          }).join("") : '<tr><td style="padding:10px 0; font-size:14px; color:#6b5a4a">(no items added)</td></tr>')
+        + '</table>'
+        + (dispBits.length ? '<div style="margin-top:10px; font-size:13px; color:#6b5a4a">Disposables: ' + esc(dispBits.join(", ")) + '</div>' : '')
+        + '</td></tr>');
+
+      // Totals
+      out.push('<tr><td style="padding:10px 28px 6px">'
+        + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">'
+        + totals.map(function(r){
+            return '<tr><td style="padding:3px 0; font-size:14px; color:#6b5a4a; text-align:right">' + r[0]
+              + '</td><td style="padding:3px 0 3px 16px; font-size:14px; text-align:right; width:110px">' + r[1] + '</td></tr>';
+          }).join("")
+        + '<tr><td style="padding:10px 0 0; font-family:Georgia,\'Times New Roman\',serif; font-size:18px; font-weight:bold; text-align:right; border-top:2px solid #2b1e16">Total</td>'
+        + '<td style="padding:10px 0 0 16px; font-family:Georgia,\'Times New Roman\',serif; font-size:18px; font-weight:bold; text-align:right; border-top:2px solid #2b1e16">' + money(total) + '</td></tr>'
+        + '</table></td></tr>');
+
+      // Deposit
+      out.push('<tr><td style="padding:14px 28px 6px"><div style="background:#f7f1e6; border-left:4px solid #b8862f; padding:12px 14px; font-size:14px; line-height:1.55">'
+        + '<b>Deposit due at booking: ' + money(deposit) + '</b> '
+        + (total>=1000 ? '(50% of total)' : '(flat, orders under $1,000)')
+        + '<br>Balance due: ' + balanceRule + '.</div></td></tr>');
+
+      out.push('<tr><td style="padding:20px 28px 24px; font-size:12px; line-height:1.55; color:#6b5a4a; text-align:center">' + footer + '</td></tr>');
+      out.push('</table></div>');
+      return out.join("");
+    }
 
     return {
       name: name,
       email: email,
-      html: html
+      vanessaHtml: render("vanessa"),
+      customerHtml: render("customer")
     };
   }
 
@@ -1029,17 +1098,15 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
     submitBtn.textContent = "Sending…";
 
     var mail = buildQuoteEmail();
-    var params = {
-      customer_name: mail.name,
-      customer_email: mail.email,
-      message: mail.html
-    };
+    var base = {customer_name: mail.name, customer_email: mail.email};
+    var quoteParams = Object.assign({message: mail.vanessaHtml}, base);
+    var confirmParams = Object.assign({message: mail.customerHtml}, base);
 
     // 1) Quote to Vanessa. If this fails, nothing reached her, so we show an error.
     // 2) Confirmation copy to the customer. If only this one fails, the quote still went through.
-    emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_QUOTE, params)
+    emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_QUOTE, quoteParams)
       .then(function(){
-        return emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_CONFIRM, params)
+        return emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_CONFIRM, confirmParams)
           .then(function(){ return true; }, function(){ return false; });
       })
       .then(function(confirmSent){
