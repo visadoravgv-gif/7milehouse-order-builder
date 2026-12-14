@@ -201,6 +201,8 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
 .badge{display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--brass-ink); background:var(--brass); padding:3px 8px; border-radius:6px; margin-left:8px; vertical-align:middle}
 .stepper button:disabled{opacity:.35; cursor:not-allowed}
 .item-img{display:block; width:calc(100% + 26px); max-width:none; margin:-12px -13px 2px; aspect-ratio:4/3; object-fit:cover; border-radius:11px 11px 0 0; background:var(--surface-2)}
+.q-svc{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px}
+.q-opt{border-radius:999px; padding:7px 16px; font-size:13.5px; font-weight:700; text-align:center}
 .addr-grid{display:grid; grid-template-columns:2fr 1.4fr 70px 110px; gap:10px; margin-top:8px}
 .addr-grid .field{font-size:12.5px; font-weight:600; display:block}
 .addr-grid input{margin-top:4px}
@@ -423,9 +425,14 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
           <label class="field">Event Time <span style="font-weight:400; color:var(--ink-dim)">(optional)</span>
             <input type="time" id="q-time">
           </label>
-          <label class="field" id="q-location-field">Delivery / Event Location
-            <input type="text" id="q-location" placeholder="Street address">
-          </label>
+          <div class="field" id="q-service-field" style="grid-column:1 / -1">Service type <span class="req-tag">*required</span>
+            <div class="q-svc" id="q-svc" role="group" aria-label="Service type">
+              <button type="button" class="opt q-opt" data-service="pickup" aria-pressed="false">Pickup</button>
+              <button type="button" class="opt q-opt" data-service="dropoff" aria-pressed="false">Drop-off</button>
+              <button type="button" class="opt q-opt" data-service="fullservice" aria-pressed="false">Full Service</button>
+            </div>
+          </div>
+          <div id="q-addr-slot" style="grid-column:1 / -1"></div>
         </div>
         <label class="field" style="margin-top:12px">Event Description <span style="font-weight:400; color:var(--ink-dim)">(optional)</span>
           <textarea id="q-desc" placeholder="Tell us a bit about the event — occasion, guest count, anything we should know."></textarea>
@@ -732,7 +739,6 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
       addrBtn = document.getElementById("addr-btn"),
       addrStatus = document.getElementById("addr-status"), manualWrap = document.getElementById("addr-manual-wrap"),
       distSelect = document.getElementById("distance-select");
-  var lastAutoLocation = "";
 
   function getAddr(){ var v = addrFields.map(function(e){ return e.value.trim(); }); return {street:v[0], city:v[1], state:(v[2]||"CA").toUpperCase(), zip:v[3]}; }
   function fullAddr(a){ return a.street+", "+a.city+", "+a.state+(a.zip ? " "+a.zip : ""); }
@@ -819,9 +825,6 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
       } else {
         setStatus("✓ About "+shown+" miles from 7 Mile House"+(res.d.driving ? " (driving)" : " (estimated)")+" — "+(state.distance==="within10" ? "within 10 miles." : "11–40 mile delivery rate.")+(state.distApprox ? " We couldn't pinpoint the exact street, so this is an estimate — Vanessa will confirm your delivery fee." : ""), state.distApprox ? "" : "ok");
       }
-      // prefill the quote form's location
-      var loc = document.getElementById("q-location");
-      if(loc && (!loc.value.trim() || loc.value===lastAutoLocation)){ loc.value = q; lastAutoLocation = q; }
       render();
     }).catch(function(err){
       if(err && err.notFound) setStatus("We couldn't find that address. Please check it (include city and state) and try again, or choose the distance yourself below.", "bad");
@@ -839,11 +842,21 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
   distSelect.addEventListener("change", function(e){
     state.distance = e.target.value || null; state.distManual = !!e.target.value; state.distMiles = null;
     if(state.distance) setStatus("Distance chosen manually — Vanessa will confirm the final delivery fee.", "");
-    var loc = document.getElementById("q-location");
-    var ga = getAddr();
-    if(loc && !loc.value.trim() && ga.street){ loc.value = ga.city ? fullAddr(ga) : ga.street; lastAutoLocation = loc.value; }
     render();
   });
+
+  Array.prototype.forEach.call(document.querySelectorAll("#q-svc .q-opt"), function(b){
+    b.addEventListener("click", function(){
+      var main = document.querySelector('#service-opts .opt[data-service="'+b.getAttribute("data-service")+'"]');
+      if(main) main.click();
+    });
+  });
+  // The address block lives under Step 1 on the menu view and moves into the quote form on the order view
+  var addrRow = document.getElementById("distance-row"), addrHome = addrRow.parentNode, addrQuoteSlot = document.getElementById("q-addr-slot");
+  function placeAddr(){
+    var target = state.view === "order" ? addrQuoteSlot : addrHome;
+    if(addrRow.parentNode !== target) target.appendChild(addrRow);
+  }
 
   // ---------------- View switching ----------------
   function setView(v){
@@ -853,6 +866,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     document.getElementById("tab-menu").setAttribute("aria-selected", v==="menu"?"true":"false");
     document.getElementById("tab-order").setAttribute("aria-selected", v==="order"?"true":"false");
     document.getElementById("ticket-cta").textContent = v==="menu" ? "View Order" : "Add More Items";
+    placeAddr();
     scrollApp(0, false);
     render();
   }
@@ -915,7 +929,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
   function buildQuoteEmail(){
     var val = function(id){ var el = document.getElementById(id); return el ? el.value.trim() : ""; };
     var name = val("q-name"), email = val("q-email"), phone = val("q-phone"),
-        date = val("q-date"), time = val("q-time"), location = val("q-location"), desc = val("q-desc");
+        date = val("q-date"), time = val("q-time"), location = (state.service !== "pickup" ? fullAddr(getAddr()) : ""), desc = val("q-desc");
 
     var sub = subtotal();
     var dishes = dishTypeCount();
@@ -1074,16 +1088,20 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
 
   document.getElementById("q-submit").addEventListener("click", function(){
     var required = [["q-name","Full name"], ["q-email","Email"], ["q-phone","Phone number"]];
-    if(state.service !== "pickup") required.push(["q-location","Delivery / event location"]);
     var missing = required.filter(function(r){ return !document.getElementById(r[0]).value.trim(); });
     var errEl = document.getElementById("q-error");
     if(missing.length){
       errEl.textContent = "Please fill in: " + missing.map(function(m){ return m[1]; }).join(", ") + ".";
       return;
     }
-    if(state.service !== "pickup" && !state.distance){
-      errEl.textContent = "Please enter your delivery address and click \u201cCalculate distance\u201d in Step 1 so we can calculate your delivery fee.";
+    if(!state.service){
+      errEl.textContent = "Please choose a service type: Pickup, Drop-off or Full Service.";
       return;
+    }
+    if(state.service !== "pickup"){
+      var ga = getAddr();
+      if(!ga.street || !ga.city){ errEl.textContent = "Please enter the delivery street address and city."; return; }
+      if(!state.distance){ errEl.textContent = "Please click \u201cCalculate distance\u201d so we can work out your delivery fee."; return; }
     }
     errEl.textContent = "";
 
@@ -1198,7 +1216,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
 
       var breakdownParts = [];
       if(!state.service) breakdownParts.push('<div class="info-line" style="margin-bottom:6px">Choose a service type above to see delivery/service fees.</div>');
-      if((state.service==="dropoff"||state.service==="fullservice") && !state.distance) breakdownParts.push('<div class="info-line" style="margin-bottom:6px; color:var(--warn); font-weight:600">Enter your delivery address in Step 1 (Service type) to calculate your delivery/service fee.</div>');
+      if((state.service==="dropoff"||state.service==="fullservice") && !state.distance) breakdownParts.push('<div class="info-line" style="margin-bottom:6px; color:var(--warn); font-weight:600">Enter your delivery address below and click “Calculate distance” to see your delivery/service fee.</div>');
       breakdownParts.push('<div class="breakdown-row"><span>Subtotal</span><span class="val">'+money(sub)+'</span></div>');
       if(state.service==="dropoff" && deliveryFee) breakdownParts.push('<div class="breakdown-row"><span>Delivery fee</span><span class="val">'+money(deliveryFee)+'</span></div>');
       if(state.service==="fullservice" && fullServiceFee) breakdownParts.push('<div class="breakdown-row"><span>Full service fee</span><span class="val">'+money(fullServiceFee)+'</span></div>');
@@ -1229,8 +1247,9 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     else if((state.service==="dropoff"||state.service==="fullservice") && !state.distance) left += '<br><span class="ticket-warn">Enter delivery address for fees</span>';
     document.getElementById("ticket-left").innerHTML = left;
 
-    var locField = document.getElementById("q-location-field");
-    if(locField) locField.style.display = (state.service==="pickup") ? "none" : "";
+    Array.prototype.forEach.call(document.querySelectorAll("#q-svc .q-opt"), function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-service")===state.service ? "true" : "false");
+    });
   }
 
   // ---------------- Build-your-own bar modal ----------------
