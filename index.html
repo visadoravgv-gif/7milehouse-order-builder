@@ -200,8 +200,12 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
 .note{font-size:12px; color:var(--ink-dim); line-height:1.5; margin-top:4px}
 .badge{display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--brass-ink); background:var(--brass); padding:3px 8px; border-radius:6px; margin-left:8px; vertical-align:middle}
 .stepper button:disabled{opacity:.35; cursor:not-allowed}
-.addr-line{display:flex; gap:8px; margin-top:6px}
-.addr-line input{flex:1 1 auto; min-width:0}
+.item-img{display:block; width:calc(100% + 26px); max-width:none; margin:-12px -13px 2px; aspect-ratio:4/3; object-fit:cover; border-radius:11px 11px 0 0; background:var(--surface-2)}
+.addr-grid{display:grid; grid-template-columns:2fr 1.4fr 70px 110px; gap:10px; margin-top:8px}
+.addr-grid .field{font-size:12.5px; font-weight:600; display:block}
+.addr-grid input{margin-top:4px}
+#addr-state{text-transform:uppercase}
+@media (max-width:640px){ .addr-grid{grid-template-columns:1fr 1fr} .addr-street{grid-column:1 / -1} }
 .addr-btn{font:inherit; font-weight:700; font-size:13.5px; background:var(--brick); color:var(--brick-ink); border:none; border-radius:8px; padding:8px 16px; cursor:pointer; white-space:nowrap}
 .addr-btn:disabled{opacity:.5; cursor:wait}
 .addr-status{font-size:13px; line-height:1.5; margin-top:8px; color:var(--ink-dim)}
@@ -214,7 +218,6 @@ html.embedded .ticket{position:absolute; bottom:auto}
 html.embedded .modal-overlay{position:absolute; inset:auto; left:0; right:0}
 html.embedded .viewbar, html.embedded .jumpnav{position:relative; top:auto}
 html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
-@media (max-width:520px){ .addr-line{flex-direction:column} }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Sans+3:wght@400;600;700&display=swap">
 
@@ -233,13 +236,20 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
       <button class="opt" data-service="fullservice"><strong>Full Service</strong><span>Staff &amp; setup included &middot; $1,500 min</span></button>
     </div>
     <div id="distance-row" style="margin-top:14px; display:none">
-      <label class="field" for="addr-input" style="display:block; font-weight:600">Delivery / event address <span class="req-tag">*required</span>
+      <label class="field" style="display:block; font-weight:600">Delivery / event address <span class="req-tag">*required</span>
         <span class="note" style="display:block; font-weight:400; margin-top:2px">We use this to calculate your delivery fee (distance from 2800 Bayshore Blvd, Brisbane).</span>
       </label>
-      <div class="addr-line">
-        <input type="text" id="addr-input" placeholder="Street address, city, state" autocomplete="street-address">
-        <button type="button" class="addr-btn" id="addr-btn">Calculate distance</button>
+      <div class="addr-grid">
+        <label class="field addr-street">Street address
+          <input type="text" id="addr-street" placeholder="e.g. 123 Main St" autocomplete="address-line1"></label>
+        <label class="field addr-city">City
+          <input type="text" id="addr-city" placeholder="e.g. San Francisco" autocomplete="address-level2"></label>
+        <label class="field addr-state">State
+          <input type="text" id="addr-state" value="CA" maxlength="2" autocomplete="address-level1"></label>
+        <label class="field addr-zip">ZIP <span class="note" style="display:inline">(optional)</span>
+          <input type="text" id="addr-zip" placeholder="94005" inputmode="numeric" maxlength="10" autocomplete="postal-code"></label>
       </div>
+      <button type="button" class="addr-btn" id="addr-btn" style="margin-top:10px">Calculate distance</button>
       <div class="addr-status" id="addr-status" role="status" aria-live="polite"></div>
       <div id="addr-manual-wrap">
         <label class="field" style="display:block">Or choose the distance yourself
@@ -283,7 +293,6 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     <section class="cat" id="grazing">
       <div class="cat-head"><h2>Grazing Tables &amp; Boards</h2></div>
       <div class="grid" id="grazing-grid"></div>
-      <div class="askcard" style="margin-top:14px">Add-ons available for any grazing table: Chocolate Fountain (+$450), Cheese Fondue (+$450), S&rsquo;mores Station w/ mini fire pit (+$350).</div>
     </section>
 
     <section class="cat" id="bars">
@@ -522,6 +531,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
   </div>
 </div>
 
+<script src="menu.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
 <script>
 (function(){
@@ -592,7 +602,8 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
         modHtml+
         '<div class="addrow"><input type="number" id="qty-'+idx+'" min="'+minQty+'" value="'+minQty+'"><button class="addbtn" data-add-idx="'+idx+'">Add</button></div>';
     }
-    return '<div class="item" id="item-'+idx+'"><div class="item-top"><div class="item-name">'+it.name+'</div>'+tagHtml(it.tags)+'</div>'+descHtml+body+infoHtml+'</div>';
+    var imgHtml = it.img ? '<img class="item-img" src="'+it.img+'" alt="'+String(it.name).replace(/"/g,"&quot;")+'" loading="lazy" onerror="this.remove()">' : "";
+    return '<div class="item" id="item-'+idx+'">'+imgHtml+'<div class="item-top"><div class="item-name">'+it.name+'</div>'+tagHtml(it.tags)+'</div>'+descHtml+body+infoHtml+'</div>';
   }
 
   function renderGrid(elId, items){ document.getElementById(elId).innerHTML = items.map(itemCard).join(""); }
@@ -602,186 +613,12 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     }).join("");
   }
 
-  // ---------------- DATA (from the catalog) ----------------
-  var MOST_POPULAR = [
-    {name:"7 Mile Chicken or Pork Lumpia Tray", desc:"Our best-selling appetizer — chicken or pork lumpia with sweet chili dip on the side.", mods:[{label:"Filling", type:"radio", required:true, options:[{label:"Chicken"},{label:"Pork"},{label:"Half/Half"}]}], sizes:sz(["50 pc",40],["100 pc",80],["200 pc",160],["400 pc",320])},
-    {name:"7 Mile Original Fish Lumpia Tray", desc:"A 7 Mile original — fried rolls made with basa fish, carrots and green onion, paired with a garlic soy vinegar dip. Recommended portion: 1 per person.", sizes:sz(["25 pc",63],["100 pc",250],["200 pc",500],["400 pc",1000])},
-    {name:"7 Mile Wings", desc:"Our popular jumbo party wings tossed in your choice of sauce — a host's catering favorite!", mods:[{label:"Sauce", type:"checkbox", required:true, min:1, max:2, options:[{label:"Plain"},{label:"BBQ"},{label:"Buffalo"},{label:"Mango Habanero"},{label:"Sriracha Mayo"},{label:"Sweet Chili Garlic"}]}], sizes:sz(["25 wings",63],["100 wings",225],["400 wings",1000])},
-    {name:"Chicken Chimichurri Kababs", desc:"Skewered grilled chicken, bell peppers, mushrooms and onions in chimichurri sauce.", sizes:sz(["15 skewers",70],["50 skewers",230],["100 skewers",430])},
-    {name:"Linguini Bolognese", desc:"Linguini with Italian sausage, Angus beef, tomatoes, basil, garlic and mushrooms.", sizes:sz(["Half",130],["Full",210])},
-    {name:"Smoked Beef Brisket", desc:"Texas-style crusted beef brisket, smoked for 12 hours — so tender you won't need a knife.", info:"Feeds 30–50 people, depending on other entrées served.", price:280}
-  ];
-
-  var GRAZING = [
-    {name:"Classic Grazing Board", desc:"Welcome to our Grazing Table — a vibrant feast for the senses, designed to bring people together over beautiful bites and bold flavors. Overflowing with artfully arranged cheeses, cured meats, fresh seasonal fruits, artisanal breads and house-made dips, every element is chosen for perfect pairing and pure indulgence. Whether you're nibbling, mingling or making a meal of it, our grazing table invites you to slow down, savor and enjoy every delicious detail.", sizes:sz(["4×2ft (feeds 25–35)",900],["6×2.5ft (feeds 35–60)",1500],["8×2.5ft (feeds 60–80)",2200])},
-    {name:"Mexican-Themed Grazing Board", desc:"Welcome to our Mexican-Inspired Grazing Table — a colorful celebration of flavor, culture and community. Bursting with vibrant ingredients and bold tastes, this spread brings the spirit of a fiesta to your table. Dive into creamy guacamole, zesty salsas and chile dips paired with crisp tortilla chips in a large edible chicharrón bowl. Savor the richness of Oaxaca and cotija cheeses, the spice of chorizo and the freshness of seasonal fruits like mango, pineapple, jicama and lime. Add in street corn, Mexican deviled eggs and churros — every bite tells a story of tradition and indulgence. Perfect for sharing and celebrating, our Mexican grazing table is more than a meal — it's an experience made to be enjoyed juntos (together).", sizes:sz(["4×2ft (feeds ~25)",900],["6×2.5ft (feeds ~40)",1200],["8×2.5ft (feeds ~70)",1600])}
-  ];
-
-  var APPS_GROUPS = [
-    {label:"Skewers & Kabobs", items:[
-      {name:"Chicken Chimichurri Kababs", desc:"Skewered grilled chicken, bell peppers, mushrooms and onions in chimichurri sauce.", sizes:sz(["15 skewers",70],["25 skewers",115],["50 skewers",230],["75 skewers",330],["100 skewers",430])},
-      {name:"Steak Chimichurri Kababs", desc:"Skewered grilled New York steak, bell peppers, mushrooms and onions.", sizes:sz(["15 skewers",115],["25 skewers",190],["50 skewers",320],["100 skewers",550])},
-      {name:"Prawns Chimichurri Kababs", desc:"Skewered grilled prawns, bell peppers, mushrooms and onions in chimichurri sauce.", sizes:sz(["25 skewers",125],["50 skewers",250],["100 skewers",500])},
-      {name:"Grilled Salmon Kababs", desc:"Skewered grilled salmon, bell peppers, mushrooms and onions.", sizes:sz(["25 skewers",190],["50 skewers",320],["75 skewers",450],["100 skewers",550])},
-      {name:"Grilled Caramelized Veggie Skewers", desc:"Tomato, mushrooms, bell peppers and zucchini in our sweet vegan marinade, grilled over mesquite coals.", tags:["V"], sizes:sz(["25 skewers",100],["50 skewers",200],["75 skewers",300],["100 skewers",400])}
-    ]},
-    {label:"Seafood", items:[
-      {name:"Crispy Jumbo Prawns", desc:"Jumbo prawns breaded in Japanese breadcrumbs, served with 7 Mile's tartar sauce.", sizes:sz(["25 prawns",65],["50 prawns",130],["75 prawns",180],["100 prawns",260])},
-      {name:"Fried Sole Fish", desc:"Sole fish breaded in Japanese breadcrumbs, served with 7 Mile's tartar sauce.", sizes:sz(["Half Tray",80],["Full Tray",155],["Two Full Trays",300])},
-      {name:"Fish Ceviche", desc:"Basa fish ceviche with freshly-prepared nacho chips.", sizes:sz(["Half Tray",220],["Full Tray",410],["Two Full Trays",800])}
-    ]},
-    {label:"Vegan & Vegetarian", items:[
-      {name:"Crispy Brussels Sprouts", desc:"Crispy fried Brussels sprouts tossed in herbs and spices.", tags:["V"], sizes:sz(["Half Tray",180],["Full Tray",295])},
-      {name:"Fresh Vegetable Platter", desc:"Carrots, celery, tomatoes and mushrooms with ranch dip.", tags:["VG"], sizes:sz(["Full Tray",75],["Two Full Trays",150])},
-      {name:"Vegan Meatballs", desc:"Beyond meatballs in 7 Mile's pomodoro sauce.", tags:["V"], sizes:sz(["Half Tray",175],["Full Tray",280])},
-      {name:"Zucchini Sticks Tray", desc:"Addictive breaded zucchini bites with vegan chipotle or ranch.", tags:["VG"], sizes:sz(["Half Tray (10–20 servings)",50],["Full Tray (20–40 servings)",95])}
-    ]},
-    {label:"Trays, Boards & Fried", items:[
-      {name:"7 Mile Chicken or Pork Lumpia Tray", desc:"Our best-selling appetizer — chicken or pork lumpia with sweet chili dip on the side.", mods:[{label:"Filling", type:"radio", required:true, options:[{label:"Chicken"},{label:"Pork"},{label:"Half/Half"}]}], sizes:sz(["50 pc",40],["75 pc",60],["100 pc",80],["125 pc",100],["150 pc",120],["200 pc",160],["250 pc",200],["300 pc",240],["350 pc",280],["400 pc",320])},
-      {name:"7 Mile Original Fish Lumpia Tray", desc:"A 7 Mile original — fried rolls made with basa fish, carrots and green onion, paired with a garlic soy vinegar dip. Recommended portion: 1 per person.", sizes:sz(["25 pc",63],["50 pc",125],["75 pc",187],["100 pc",250],["150 pc",375],["200 pc",500],["400 pc",1000])},
-      {name:"7 Mile Vegetable Lumpia Tray", desc:"Crispy vegan rolls made with beansprouts, carrots and cabbage, paired with a garlic soy vinegar dip. Recommended portion: 1 per person.", tags:["V"], sizes:sz(["25 pc",56],["50 pc",112],["75 pc",168],["100 pc",224],["150 pc",336],["200 pc",448],["400 pc",896])},
-      {name:"7 Mile Wings", desc:"Our popular jumbo party wings tossed in your choice of sauce — a host's catering favorite!", mods:[{label:"Sauce", type:"checkbox", required:true, min:1, max:2, options:[{label:"Plain"},{label:"BBQ"},{label:"Buffalo"},{label:"Mango Habanero"},{label:"Sriracha Mayo"},{label:"Sweet Chili Garlic"}]}], sizes:sz(["25 wings",63],["50 wings",125],["100 wings",225],["200 wings",500],["400 wings",1000])},
-      {name:"Chicken Tenders", desc:"Mini sliced chicken breasts coated in Japanese breadcrumbs, served with ranch dressing. Great finger food!", sizes:sz(["Half Tray",90],["Full Tray",180])},
-      {name:"Sweet Chili Garlic Tenders", desc:"Mini sliced chicken breasts coated in Japanese breadcrumbs and sweet chili garlic sauce.", sizes:sz(["Half Tray",90],["Full Tray",180])},
-      {name:"Crispy Brussels Sprouts with Bacon", desc:"Fried Brussels sprouts tossed with bacon.", sizes:sz(["Half Tray",180],["Full Tray",295])},
-      {name:"Garlic Mushrooms", desc:"7 Mile's mushrooms sautéed in garlic and butter — consistently a hit with our guests.", tags:["VG"], sizes:sz(["Half Tray (10–20 servings)",120],["Full Tray (20–40 servings)",240])},
-      {name:"Meatballs", desc:"Meatballs in 7 Mile's pomodoro sauce.", mods:[{label:"Protein", type:"radio", required:true, options:[{label:"Beef"},{label:"Chicken"},{label:"Pork"}]}], sizes:sz(["Half Tray",175],["Full Tray",280])},
-      {name:"Charcuterie Board", desc:"Assorted cheeses, cold cuts, olives, nuts and fruit.", info:"3-day lead time required.", price:225},
-      {name:"Seasonal Fruit & Sweets Board", desc:"A platter of fresh fruit, chocolates, crackers and snacks.", info:"Vegan upon request. 3-day lead time required.", price:225},
-      {name:"Truffle Deviled Eggs", desc:"Decorated with edible flowers and microgreens, our black truffle deviled eggs are full of flavor, with options to use vegan or traditional mayonnaise.", sizes:sz(["50 pieces",240],["75 pieces",290],["100 pieces",330])},
-      {name:"Roxy's Cheese Pupusas", desc:"Roxy's famous mozzarella pupusas with cabbage salad and red tomato salsa.", info:"50-piece order minimum.", minQty:50, price:5},
-      {name:"Roxy's Chicharron & Cheese Pupusas", desc:"Roxy's famous pork chicharron and mozzarella pupusas with cabbage salad and red tomato salsa.", info:"50-piece order minimum.", minQty:50, price:5}
-    ]},
-    {label:"Bite-Size / Cocktail Party", items:[
-      {name:"Meatballs", desc:"Angus beef meatballs in house marinara sauce. 2 pieces per serving.", mods:[{label:"Protein", type:"radio", required:true, options:[{label:"Beef"},{label:"Chicken"},{label:"Pork"}]}], sizes:sz(["50 servings",220],["75 servings",260],["100 servings",300])},
-      {name:"Brussel Sprouts", desc:"Crispy Brussels sprouts. 2 pieces per serving.", tags:["VG"], sizes:sz(["50 servings",195],["75 servings",220],["100 servings",250])},
-      {name:"Camaron de Cocktail", desc:"Mexican-style shrimp cocktail with jumbo prawns and bay shrimp in tomato juice and spices, topped with avocado, served in mini cups with nacho chips.", sizes:sz(["50 servings",300],["100 servings",600])},
-      {name:"Caprese Skewers", desc:"Tomato, mozzarella balls and basil skewers.", sizes:sz(["50 skewers",235],["75 skewers",280],["100 skewers",320])},
-      {name:"Chicken Tacos", desc:"Chicken tacos with cilantro and homemade tomatillo sauce.", sizes:sz(["50 servings",240],["75 servings",285],["100 servings",330])},
-      {name:"Chicken Wing Tray", desc:"Chicken wings. 2 pieces per serving.", mods:[{label:"Sauce", type:"radio", required:true, options:[{label:"No Sauce"},{label:"BBQ"},{label:"Buffalo"},{label:"Mango Habanero"},{label:"Sweet Chili Garlic"}]}], sizes:sz(["50 pieces",340],["75 pieces",400],["100 pieces",460])},
-      {name:"Crab & Avocado Salad", desc:"Crab and avocado salad in cups with black olives, tomato, lettuce and fresh crab.", sizes:sz(["50 servings",460],["75 servings",520],["100 servings",600])},
-      {name:"Ceviche", desc:"Shrimp and/or fish ceviche with homemade chips, topped with avocado.", sizes:sz(["50 servings",340],["75 servings",400],["100 servings",460])},
-      {name:"Garlic Mushrooms (Cocktail Portions)", desc:"Garlic mushrooms sautéed in butter and soy.", tags:["VG"], sizes:sz(["50 servings",200],["75 servings",240],["100 servings",270])},
-      {name:"Grilled Prawn Skewers", desc:"Grilled prawn skewers with tomato, onion and bell pepper in chimichurri sauce.", sizes:sz(["50 servings",360],["75 servings",420],["100 servings",480])},
-      {name:"Mini Mexican Street Fruit/Vegetable Cups", desc:"Mexican street-style fruit and vegetable cups — cucumber, jicama, watermelon, pineapple and mango — topped with tajín, chamoy and lime juice.", tags:["V"], sizes:sz(["50 servings",225],["75 servings",295],["100 servings",355])},
-      {name:"Mexican-style Shrimp Cocktail", desc:"Mexican-style shrimp cocktail with red onion, jalapeño, tomato and avocado.", sizes:sz(["50 servings",320],["75 servings",380],["100 servings",435])},
-      {name:"Pesto Tortellini", desc:"Cheese tortellini tossed in pesto.", sizes:sz(["50 servings",200],["75 servings",240],["100 servings",270])},
-      {name:"Pork Adobo", desc:"Pork adobo with Jasmine rice, topped with roasted garlic.", sizes:sz(["50 servings",220],["75 servings",260],["100 servings",300])},
-      {name:"Pulled Pork Sliders", desc:"Pulled pork sliders in sweet rolls.", sizes:sz(["50 servings",272],["75 servings",320],["100 servings",370])},
-      {name:"Shrimp Scampi", desc:"Shrimp scampi with pasta.", sizes:sz(["50 servings",272],["75 servings",320],["100 servings",370])},
-      {name:"Vegan Broccoli Salad (Cocktail Portions)", desc:"Vegan broccoli salad with green grapes and vegan mayo.", tags:["V"], sizes:sz(["50 servings",200],["75 servings",240],["100 servings",276])},
-      {name:"Watermelon and Mozzarella Balls", desc:"Watermelon and mozzarella ball skewers.", tags:["VG"], sizes:sz(["50 skewers",200],["75 skewers",240],["100 skewers",276])},
-      {name:"Vegan Wedge Salad Bites", desc:"Bite-sized wedge salads with iceberg lettuce, cherry tomatoes and vegan ranch dressing, topped with vegan bacon and red onions.", info:"50-serving minimum", tags:["V"], sizes:sz(["50 bites",200],["75 bites",250],["100 bites",300])},
-      {name:"Lumpia in Cups", desc:"Lumpia bites in mini cups, served with sweet chili sauce.", mods:[{label:"Protein", type:"radio", required:true, options:[{label:"Pork"},{label:"Chicken"}]}], sizes:sz(["50 servings",225],["75 servings",295],["100 servings",355])},
-      {name:"Calamari & Sweet Potato Fries in Cups", desc:"Our popular fried calamari and sweet potato fries with vegan aioli, in mini cups. Best as pass-around appetizers.", sizes:sz(["50 servings",250],["75 servings",350],["100 servings",435])}
-    ]}
-  ];
-
-  var SALADS = [
-    {name:"Chicken Cobb Salad", desc:"Grilled chicken tenders, bacon, croutons, tomatoes, mushrooms, romaine, avocado and crumbled bleu cheese. Chicken and bacon are served on the side.", mods:[{label:"Dressing", type:"radio", required:true, options:[{label:"Honey Mustard"},{label:"Ranch"},{label:"Blue Cheese"}]}], sizes:sz(["Half Tray",150],["Full Tray",275])},
-    {name:"Classic Caesar Salad", desc:"Crisp hearts of Romaine, homestyle croutons, parmesan cheese with 7 Mile Caesar dressing (made w/ anchovies).", sizes:sz(["Half Tray",75],["Full Tray",120])},
-    {name:"Spring Mix and Baby Greens Salad", desc:"Spring mix, baby greens, beets, carrots, tomato, black olives, cucumber and onion.", tags:["V"], mods:[{label:"Dressing", type:"checkbox", required:true, min:1, max:2, options:[{label:"Italian Vinaigrette"},{label:"Ranch"},{label:"Blue Cheese"}]}], sizes:sz(["Half Tray",55],["Full Tray",80])},
-    {name:"Wedge Salad", desc:"Iceberg wedges topped with bleu cheese crumbles, red onions, house croutons and bleu cheese dressing, with bacon on the side.", tags:["VG"], sizes:sz(["Half Tray (10–20 servings)",80],["Full Tray (20–40 servings)",155])},
-    {name:"Vegan Broccoli Salad", desc:"Broccoli tossed in vegan mayo with golden raisins, apples, green grapes and walnuts.", tags:["V"], sizes:sz(["Half Tray (10–20 servings)",90],["Full Tray (20–40 servings)",175])}
-  ];
-
-  var MAINS_GROUPS = [
-    {label:"Filipino Favorites", items:[
-      {name:"7 Mile Chicken Adobo", desc:"A dish everyone looks forward to every October during Filipino American History Month — our chicken adobo thighs and legs are marinated in garlic, soy sauce, vinegar and spices, pan-fried then simmered again in 7 Mile's adobo sauce, topped with crispy sautéed garlic.", sizes:sz(["Half Tray (10–20 servings)",110],["Full Tray (20–40 servings)",190])},
-      {name:"Authentic Pork Sisig", desc:"One of 7 Mile's most popular entrées — and arguably the most authentic sisig in the Bay Area! Grilled pork cheeks, meat and liver to taste, chopped and spiced.", mods:[{label:"Add-ons", type:"checkbox", required:false, max:1, options:[{label:"Add Lettuce Wraps", deltaBySize:[15,30]}]}], sizes:sz(["Half Tray (10–20 servings)",120],["Full Tray (20–40 servings)",240])},
-      {name:"Famous Pork Adobo", desc:"Prepared 7 Mile house style, this classic Filipino dish is made with tender pork marinated in soy sauce, vinegar, brown sugar, herbs and spices, topped with sautéed garlic.", sizes:sz(["Half Tray (10–20 servings)",110],["Full Tray (20–40 servings)",190])}
-    ]},
-    {label:"Grill & Smoked", items:[
-      {name:"Deep Fried Porkchops", desc:"7 Mile's popular breaded and deep-fried pork chops with creamy mushroom horseradish sauce.", sizes:sz(["Half Tray (10–20 servings)",160],["Full Tray (20–40 servings)",320])},
-      {name:"Fresh Grilled Salmon", desc:"A 7 Mile favorite! Fresh grilled salmon topped with 7 Mile herb butter.", sizes:sz(["Half Tray (10–20 servings)",180],["Full Tray (20–40 servings)",320])},
-      {name:"Grilled Basa Fillet", desc:"Mouth-watering, juicy basa fillet grilled in lemon butter.", sizes:sz(["Half Tray (10–20 servings)",120],["Full Tray (20–40 servings)",240])},
-      {name:"Smoked Beef Brisket", desc:"Texas-style crusted beef brisket, smoked for 12 hours — so tender you won't need a knife.", info:"Feeds 30–50 people, depending on other entrées served.", price:280},
-      {name:"Smoked Brontosaurus Ribs", desc:"Smoked beef ribs.", info:"Feeds 10–16 people", price:280},
-      {name:"Fish Tacos", desc:"Grilled basa fillets topped with melted shredded cheese, pico de gallo, sour cream and lettuce, on soft corn tortillas.", sizes:sz(["Half Tray (10–20 servings)",110],["Full Tray (20–40 servings)",190])},
-      {name:"Fish & Chips", desc:"Juicy fish fillets dipped in beer batter, served with 7 Mile's tartar sauce.", mods:[{label:"Chip Style", type:"radio", required:true, options:[{label:"Seasoned Fries"},{label:"Garlic Fries"},{label:"Sweet Potato Fries"}]}], sizes:sz(["Half Tray (10–20 servings)",120],["Full Tray (20–40 servings)",190])}
-    ]},
-    {label:"Pasta", items:[
-      {name:"Chicken Fettuccini", desc:"Fettuccini pasta with grilled chicken.", mods:[{label:"Sauce", type:"radio", required:true, options:[{label:"Alfredo"},{label:"Pomodoro"},{label:"Pesto"}]}], sizes:sz(["Half Tray (10–20 servings)",130],["Full Tray (20–40 servings)",210])},
-      {name:"Linguini Bolognese", desc:"Linguini with Italian sausage, Angus beef, tomatoes, basil, garlic and mushrooms.", sizes:sz(["Half Tray (10–20 servings)",130],["Full Tray (20–40 servings)",210])},
-      {name:"Seafood Linguini", desc:"Linguini with white fish, mussels, bay scallops and shrimp.", mods:[{label:"Sauce", type:"radio", required:true, options:[{label:"Alfredo"},{label:"Garlic Olive Oil"},{label:"Pesto"},{label:"Pomodoro"}]}], sizes:sz(["Half Tray (10–20 servings)",180],["Full Tray (20–40 servings)",320])},
-      {name:"Shirley's Scampi", desc:"Mouth-watering jumbo prawns in our lemon garlic sauce.", sizes:sz(["Half Tray (10–20 servings)",180],["Full Tray (20–40 servings)",350])},
-      {name:"Shrimp Fettuccini", desc:"Fettuccini pasta with shrimp.", mods:[{label:"Sauce", type:"radio", required:true, options:[{label:"Alfredo"},{label:"Pomodoro"},{label:"Pesto"}]}], sizes:sz(["Half Tray (10–20 servings)",160],["Full Tray (20–40 servings)",290])},
-      {name:"Vegan Pesto Rotini or Rigatoni", desc:"Vegan pesto rotini (spirals) or rigatoni (large tubes), topped with vegan parmesan cheese.", tags:["V"], sizes:sz(["Half Tray (10–20 servings)",95],["Full Tray (20–40 servings)",190])},
-      {name:"Vegetarian Fettuccini", desc:"Fettuccini pasta with seasonal vegetables.", tags:["VG"], mods:[{label:"Sauce", type:"radio", required:true, options:[{label:"Alfredo"},{label:"Pomodoro"},{label:"Pesto"}]}], sizes:sz(["Half Tray (10–20 servings)",110],["Full Tray (20–40 servings)",170])}
-    ]},
-    {label:"Seafood", items:[
-      {name:"Brazilian Fish Chowder", desc:"Our version of the Brazilian \"moqueca\" — hearty basa fillets in our coconut chowder with bell peppers and onions. Best served with Jasmine rice!", sizes:sz(["Half Tray (10–20 servings)",150],["Full Tray (20–40 servings)",280])},
-      {name:"Filipino Cioppino", desc:"Dungeness crab, scallops, mussels, prawns and fish in a marinara-coconut sauce with bell peppers, onions and hot chili peppers.", sizes:sz(["Half Tray (10–20 servings)",300],["Full Tray (20–40 servings)",600])},
-      {name:"Seafood Cioppino", desc:"Our SF-style recipe — arguably the best in the Bay Area — with Dungeness crab, scallops, mussels, prawns and fish in marinara sauce, served with garlic bread.", sizes:sz(["Half Tray (10–20 servings)",300],["Full Tray (20–40 servings)",600])}
-    ]},
-    {label:"Vegan & Vegetarian", items:[
-      {name:"Cauliflower Coconut Chowder", desc:"Super flavorful, seasoned cauliflower in our coconut chowder with bell peppers and onions.", tags:["V"], sizes:sz(["Half Tray (10–20 servings)",130],["Full Tray (20–40 servings)",260])},
-      {name:"Vegetable Coconut Duo", desc:"Squash and green beans sautéed in our flavorful coconut sauce.", tags:["V"], sizes:sz(["Half Tray",120],["Half Tray w/ shrimp",160],["Full Tray",240],["Full Tray w/ shrimp",320])}
-    ]}
-  ];
-
-  var SIDES = [
-    {name:"Steamed Jasmine Rice", desc:"Steamed jasmine rice.", sizes:sz(["Half Tray (10–20 servings)",25],["Full Tray (20–40 servings)",45])},
-    {name:"Garlic Mashed Potatoes", desc:"Creamy mashed potatoes with roasted garlic.", sizes:sz(["Half Tray (10–20 servings)",50],["Full Tray (20–40 servings)",95])},
-    {name:"Steamed Assorted Veggies", desc:"Fresh steamed carrots, zucchini, yellow squash and broccoli tossed in light butter, salt and pepper.", sizes:sz(["Half Tray (10–20 servings)",70],["Full Tray (20–40 servings)",125])},
-    {name:"Seasoned French Fry Tray", desc:"Crispy seasoned French fries.", sizes:sz(["Half Tray (10–20 servings)",40],["Full Tray (20–40 servings)",75])},
-    {name:"Garlic Fry Tray", desc:"Flavorful French fries tossed in lots of sautéed garlic.", sizes:sz(["Half Tray (10–20 servings)",50],["Full Tray (20–40 servings)",95])},
-    {name:"Sweet Potato Fry Tray", desc:"Our sweet potato fries with a side of house Sriracha mayo.", sizes:sz(["Half Tray (10–20 servings)",50],["Full Tray (20–40 servings)",95])},
-    {name:"Garlic Focaccia Bread", desc:"Rosemary focaccia toasted with garlic and olive oil.", sizes:sz(["Half Tray (10–20 servings)",60],["Full Tray (20–40 servings)",110])},
-    {name:"Roasted Garlic Rosemary Potatoes", desc:"Flavorful garlic rosemary potatoes, roasted to perfection.", sizes:sz(["Half Order",80],["Full Order",120])}
-  ];
-
-  var DESSERTS_GROUPS = [
-    {label:"Whole Specialty Cakes", items:[
-      {name:"WHOLE Bibinka Cheesecake", desc:"A rich, creamy cheesecake set on a graham cracker crust and topped with salted egg and shredded cheese — a modern take on the classic Filipino bibingka!", info:"Feeds 8–12 people", price:90},
-      {name:"WHOLE Calamansi Lime Pie", desc:"Mom Cleo's version of key lime pie, made with calamansi (Philippine lime).", info:"Feeds 10–14 people", price:65},
-      {name:"WHOLE Funky Monkey Banana Cake", desc:"Warm banana cake with house salted caramel syrup, banana coins and vanilla ice cream.", info:"16–24 servings", price:60},
-      {name:"WHOLE Key Lime Cheesecake", desc:"A tart and creamy key lime cheesecake on a graham cracker crust, made with love by Mom Cleo!", info:"8–15 servings", price:60},
-      {name:"WHOLE Mango Cheesecake", desc:"Made with fresh Manila mangoes on a graham cracker crust.", info:"12–20 servings", price:85}
-    ]},
-    {label:"Individual Pastries", items:[
-      {name:"Mo'Ube Mochi Bar Tray", desc:"Voted Ube Bake-off Champion of 2022! Ube butter mochi on a graham cracker crust, drizzled with white chocolate, ube ganache and ube polvorón crumbles.", sizes:sz(["12 bars",66],["24 bars",132],["36 bars",198],["48 bars",264])},
-      {name:"Assorted Cookies", desc:"Includes Chocolate Chip, Macadamia Nut and Oatmeal Raisin cookies.", price:1.75},
-      {name:"Triple Chocolate Brownies", desc:"Mom's amazing triple chocolate brownies.", price:4},
-      {name:"Mango Cheesecake Cups", desc:"Mango cheesecake in mini ramekins.", price:6.5},
-      {name:"Ube Cheesecake Cups", desc:"Ube (purple yam) cheesecake in mini ramekins.", price:6.5},
-      {name:"Funky Monkey Banana Cake Cup", desc:"Banana bread drizzled with fresh bananas and salted caramel syrup.", price:5.5}
-    ]}
-  ];
-
-  var BEV_GROUPS = [
-    {label:"Non-Alcoholic", items:[
-      {name:"Bottled Water", desc:"16.9 oz bottled water.", price:1.25},
-      {name:"Sparkling Water", desc:"Chilled sparkling water.", price:2.5},
-      {name:"Alkaline Water", desc:"Bottled alkaline water.", price:2},
-      {name:"Flavored Sparkling Water (assorted)", desc:"An assortment of flavored sparkling waters.", price:2.5},
-      {name:"Assorted Juices", desc:"A selection of bottled juices.", price:4},
-      {name:"Assorted Sodas", desc:"A selection of canned sodas.", price:2.35},
-      {name:"Lemonade (2 gal)", desc:"Fresh-squeezed lemonade, serves a crowd.", price:95},
-      {name:"Iced Tea (2.5 gal)", desc:"Fresh-brewed iced tea, serves a crowd.", price:100},
-      {name:"Fruit & Citrus Water (2.5 gal)", desc:"Water infused with fresh fruit and citrus.", price:40},
-      {name:"Virgin Mango Mojito (per gal)", desc:"A non-alcoholic mango mojito, by the gallon.", price:110},
-      {name:"Hibiscus Margarita, Non-Alcoholic (per gal)", desc:"A non-alcoholic hibiscus margarita, by the gallon.", price:120},
-      {name:"Virgin Mango Margarita (per gal)", desc:"A non-alcoholic mango margarita, by the gallon.", price:90},
-      {name:"Guavalicious (per gal)", desc:"A guava fruit punch, by the gallon.", price:150}
-    ]},
-    {label:"Chilled Shooters", items:[
-      {name:"Oyster Shooters (Blue Point)", desc:"Chilled Blue Point oyster shooters.", sizes:sz(["50 shooters",380],["75 shooters",450])},
-      {name:"Shrimp Shooters", desc:"Chilled shrimp shooters with cocktail sauce.", sizes:sz(["50 shooters",380],["75 shooters",450])}
-    ]}
-  ];
-
-  var BAR_GROUP = {label:"Bar", items:[
-    {name:"Red Sangria (per gal)", desc:"House red sangria, by the gallon.", price:150},
-    {name:"Cucumber Vodka Cooler (per gal)", desc:"A refreshing cucumber vodka cooler, by the gallon.", price:220},
-    {name:"Mango Margarita (per gal)", desc:"Mango margarita, by the gallon.", price:220},
-    {name:"Classic Margarita (per gal)", desc:"Classic margarita, by the gallon.", price:190},
-    {name:"Mimosa Bar (per person)", desc:"A self-serve mimosa bar, priced per person.", price:6},
-    {name:"Lychee Mojito (per gal)", desc:"Lychee mojito, by the gallon.", price:220},
-    {name:"Guava Mimosa (per gal)", desc:"Guava mimosa, by the gallon.", price:150},
-    {name:"Oyster Shooters w/ Tito's Vodka", desc:"Chilled oyster shooters with Tito's vodka.", sizes:sz(["50 shooters",470],["75 shooters",550])},
-    {name:"Shrimp Shooters w/ Tito's Vodka", desc:"Chilled shrimp shooters with Tito's vodka.", sizes:sz(["50 shooters",470],["75 shooters",550])}
-  ]};
+  // ---------------- DATA: loaded from menu.js (built from MenuCatalog.xlsx) ----------------
+  var M = window.MENU || {};
+  if(!window.MENU){ document.getElementById("view-menu").insertAdjacentHTML("afterbegin", '<div class="card" style="color:var(--warn); font-weight:600">The menu could not be loaded. Please refresh the page, or contact 7 Mile House.</div>'); }
+  var MOST_POPULAR = M.MOST_POPULAR || [], GRAZING = M.GRAZING || [], APPS_GROUPS = M.APPS_GROUPS || [],
+      SALADS = M.SALADS || [], MAINS_GROUPS = M.MAINS_GROUPS || [], SIDES = M.SIDES || [],
+      DESSERTS_GROUPS = M.DESSERTS_GROUPS || [], BEV_GROUPS = M.BEV_GROUPS || [];
 
   // ---------------- RENDER MENU ----------------
   renderGrid("featured-row", MOST_POPULAR);
@@ -792,7 +629,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
   renderGrid("sides-grid", SIDES);
   renderGroups("desserts-groups", DESSERTS_GROUPS);
   var bevEl = document.getElementById("bev-groups");
-  renderGroups("bev-groups", BEV_GROUPS.concat([BAR_GROUP]));
+  renderGroups("bev-groups", BEV_GROUPS);
 
   // ---------------- Modifier helpers ----------------
   function computeModsDelta(idx, sizeIdx){
@@ -870,7 +707,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
 
   // ---------------- STATE ----------------
   var state = {
-    service: null, distance: null, distMiles: null, distManual: false, distAddr: "", order: "alacarte", guests: 25,
+    service: null, distance: null, distMiles: null, distManual: false, distApprox: false, distAddr: "", order: "alacarte", guests: 25,
     cart: {}, // key -> {name, sizeLabel, unitPrice, qty, baseName}
     disp: {settings:0, sternos:0, chafing:0, cloth:0},
     view: "menu"
@@ -889,13 +726,16 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
 
   // ---------------- Delivery address -> distance ----------------
   var ORIGIN_ADDR = "2800 Bayshore Blvd, Brisbane, CA 94005";
-  var ORIGIN_FALLBACK = {lat:37.7050, lon:-122.4030}; // approximate, used only if the origin lookup fails
+  var ORIGIN_FALLBACK = {lat:37.7085, lon:-122.4045}; // approximate, used only if the origin lookup fails
   var MAX_MILES = 40, NEAR_MILES = 10;
-  var addrInput = document.getElementById("addr-input"), addrBtn = document.getElementById("addr-btn"),
+  var addrFields = ["addr-street","addr-city","addr-state","addr-zip"].map(function(i){ return document.getElementById(i); }),
+      addrBtn = document.getElementById("addr-btn"),
       addrStatus = document.getElementById("addr-status"), manualWrap = document.getElementById("addr-manual-wrap"),
       distSelect = document.getElementById("distance-select");
   var lastAutoLocation = "";
 
+  function getAddr(){ var v = addrFields.map(function(e){ return e.value.trim(); }); return {street:v[0], city:v[1], state:(v[2]||"CA").toUpperCase(), zip:v[3]}; }
+  function fullAddr(a){ return a.street+", "+a.city+", "+a.state+(a.zip ? " "+a.zip : ""); }
   function setStatus(msg, cls){ addrStatus.textContent = msg; addrStatus.className = "addr-status" + (cls ? " "+cls : ""); }
   function fetchJSON(url, ms){
     var ctl = (typeof AbortController!=="undefined") ? new AbortController() : null;
@@ -904,12 +744,40 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
       .then(function(r){ if(timer) clearTimeout(timer); if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); },
             function(e){ if(timer) clearTimeout(timer); throw e; });
   }
-  function geocode(q){
-    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&addressdetails=0"
-      + "&viewbox=-123.6,38.9,-121.0,36.6&q=" + encodeURIComponent(q);
-    return fetchJSON(url).then(function(a){
-      if(!a || !a.length) return null;
-      return {lat:parseFloat(a[0].lat), lon:parseFloat(a[0].lon), label:a[0].display_name};
+  function nomi(params){
+    var qs = Object.keys(params).map(function(k){ return k+"="+encodeURIComponent(params[k]); }).join("&");
+    return fetchJSON("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=us&viewbox=-123.6,38.9,-121.0,36.6&"+qs).then(function(a){
+      return (a && a.length) ? {lat:parseFloat(a[0].lat), lon:parseFloat(a[0].lon)} : null;
+    });
+  }
+  function photon(q){
+    return fetchJSON("https://photon.komoot.io/api/?limit=1&lat=37.7&lon=-122.4&q="+encodeURIComponent(q)).then(function(r){
+      var f = r && r.features && r.features[0];
+      return f ? {lat:f.geometry.coordinates[1], lon:f.geometry.coordinates[0]} : null;
+    });
+  }
+  function tryEach(fns){ // run lookups in order; a failed or empty one just moves on to the next
+    var i = 0;
+    function next(){
+      if(i >= fns.length) return Promise.resolve(null);
+      return Promise.resolve().then(fns[i++]).then(function(r){ return r || next(); }, next);
+    }
+    return next();
+  }
+  function geocode(q){ return nomi({q:q}); }
+  function geocodeParts(a){
+    var full = a.street+", "+a.city+", "+a.state+(a.zip ? " "+a.zip : "");
+    return tryEach([
+      function(){ var p = {street:a.street, city:a.city, state:a.state}; if(a.zip) p.postalcode = a.zip; return nomi(p); },
+      function(){ return nomi({q:full}); },
+      function(){ return photon(full); }
+    ]).then(function(r){
+      if(r) return r;
+      // last resort: the ZIP or city centre. Good enough for a rough estimate, flagged as approximate.
+      return tryEach([
+        function(){ return a.zip ? nomi({postalcode:a.zip}) : null; },
+        function(){ return nomi({city:a.city, state:a.state}); }
+      ]).then(function(c){ if(c) c.approx = true; return c; });
     });
   }
   function haversineMiles(a,b){
@@ -930,25 +798,26 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     return geocode(ORIGIN_ADDR).then(function(g){ return g || ORIGIN_FALLBACK; }, function(){ return ORIGIN_FALLBACK; });
   }
   function showManual(){ manualWrap.style.display = "block"; }
-  function clearDistance(){ state.distance = null; state.distMiles = null; state.distManual = false; state.distAddr = ""; distSelect.value = ""; }
+  function clearDistance(){ state.distance = null; state.distMiles = null; state.distManual = false; state.distApprox = false; state.distAddr = ""; distSelect.value = ""; }
 
   function calcDistance(){
-    var q = addrInput.value.trim();
-    if(q.length < 6){ setStatus("Please enter the full delivery address.", "bad"); return; }
+    var a = getAddr();
+    if(!a.street || !a.city || !a.state){ setStatus("Please enter the street address, city and state.", "bad"); return; }
+    var q = fullAddr(a);
     clearDistance(); render();
     addrBtn.disabled = true; addrBtn.textContent = "Calculating…"; setStatus("Looking up address…");
-    geocode(q).then(function(dest){
+    geocodeParts(a).then(function(dest){
       if(!dest){ throw {notFound:true}; }
       return getOrigin().then(function(o){ return drivingMiles(o, dest).then(function(d){ return {dest:dest, d:d}; }); });
     }).then(function(res){
       var miles = res.d.miles;
       var shown = (Math.round(miles*10)/10).toFixed(1);
-      state.distMiles = miles; state.distAddr = q;
+      state.distMiles = miles; state.distAddr = q; state.distApprox = !!res.dest.approx;
       state.distance = miles <= NEAR_MILES ? "within10" : "over10";
       if(miles > MAX_MILES){
         setStatus("About "+shown+" miles away — that is outside our standard 40-mile range. You can still request a quote and Vanessa will confirm the delivery fee.", "bad");
       } else {
-        setStatus("✓ About "+shown+" miles from 2800 Bayshore Blvd"+(res.d.driving ? " (driving)" : " (estimated)")+" — "+(state.distance==="within10" ? "within 10 miles." : "11–40 mile delivery rate."), "ok");
+        setStatus("✓ About "+shown+" miles from 2800 Bayshore Blvd"+(res.d.driving ? " (driving)" : " (estimated)")+" — "+(state.distance==="within10" ? "within 10 miles." : "11–40 mile delivery rate.")+(state.distApprox ? " We couldn't pinpoint the exact street, so this is an estimate — Vanessa will confirm your delivery fee." : ""), state.distApprox ? "" : "ok");
       }
       // prefill the quote form's location
       var loc = document.getElementById("q-location");
@@ -961,15 +830,18 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     }).then(function(){ addrBtn.disabled = false; addrBtn.textContent = "Calculate distance"; });
   }
   addrBtn.addEventListener("click", calcDistance);
-  addrInput.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); calcDistance(); } });
-  addrInput.addEventListener("input", function(){
-    if(state.distance && !state.distManual){ clearDistance(); setStatus("Address changed — click “Calculate distance” to update your fee.", "bad"); render(); }
+  addrFields.forEach(function(el){
+    el.addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); calcDistance(); } });
+    el.addEventListener("input", function(){
+      if(state.distance && !state.distManual){ clearDistance(); setStatus("Address changed — click “Calculate distance” to update your fee.", "bad"); render(); }
+    });
   });
   distSelect.addEventListener("change", function(e){
     state.distance = e.target.value || null; state.distManual = !!e.target.value; state.distMiles = null;
     if(state.distance) setStatus("Distance chosen manually — Vanessa will confirm the final delivery fee.", "");
     var loc = document.getElementById("q-location");
-    if(loc && !loc.value.trim() && addrInput.value.trim()){ loc.value = addrInput.value.trim(); lastAutoLocation = loc.value; }
+    var ga = getAddr();
+    if(loc && !loc.value.trim() && ga.street){ loc.value = ga.city ? fullAddr(ga) : ga.street; lastAutoLocation = loc.value; }
     render();
   });
 
@@ -1038,6 +910,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
   });
   document.getElementById("disp-fill").addEventListener("click", function(){ state.disp.settings = state.guests; render(); });
 
+  var LOGO_URL = "https://visadoravgv-gif.github.io/7milehouse-order-builder/assets/logo.png";
   var SERVICE_LABELS = {pickup:"Pickup", dropoff:"Drop-off", fullservice:"Full Service"};
   function buildQuoteEmail(){
     var val = function(id){ var el = document.getElementById(id); return el ? el.value.trim() : ""; };
@@ -1083,7 +956,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     if(state.service !== "pickup"){
       details.push(["Location", esc(location)]);
       var distTxt = state.distManual ? ((state.distance==="within10" ? "Within 10 miles" : "11\u201340 miles") + " (chosen by customer \u2014 please verify)")
-        : (state.distMiles!=null ? "About " + (Math.round(state.distMiles*10)/10).toFixed(1) + " miles from 2800 Bayshore Blvd (" + (state.distance==="within10" ? "within 10 miles" : "11\u201340 mile rate") + (state.distMiles>MAX_MILES ? " \u2014 OUTSIDE 40-MILE RANGE, confirm fee" : "") + ")" : "");
+        : (state.distMiles!=null ? "About " + (Math.round(state.distMiles*10)/10).toFixed(1) + " miles from 2800 Bayshore Blvd (" + (state.distance==="within10" ? "within 10 miles" : "11\u201340 mile rate") + (state.distMiles>MAX_MILES ? " \u2014 OUTSIDE 40-MILE RANGE, confirm fee" : "") + (state.distApprox ? " \u2014 ESTIMATE from city/ZIP centre, please verify" : "") + ")" : "");
       if(state.distAddr && state.distAddr !== location) distTxt += (distTxt ? "; " : "") + "distance calculated from: " + state.distAddr;
       if(distTxt) details.push(["Distance", esc(distTxt)]);
     }
@@ -1127,9 +1000,15 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
       out.push('<div style="background:#f7f1e6; padding:24px 12px; font-family:Arial,Helvetica,sans-serif; color:#2b1e16">');
       out.push('<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e0d2bb; border-collapse:separate">');
 
-      out.push('<tr><td style="background:#8c2f2f; padding:22px 28px">'
+      out.push('<tr><td style="background:#8c2f2f; padding:20px 20px 20px 28px">'
+        + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
+        + '<td style="vertical-align:middle">'
         + '<div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#e8c98a; font-weight:bold">7 Mile House Catering</div>'
         + '<div style="font-family:Georgia,\'Times New Roman\',serif; font-size:26px; color:#ffffff; margin-top:6px">' + title + '</div>'
+        + '</td>'
+        + '<td width="112" align="right" style="vertical-align:middle; padding-left:12px">'
+        + '<div style="background:#f7f1e6; border-radius:10px; padding:6px 8px; width:96px; text-align:center"><img src="' + LOGO_URL + '" width="92" alt="7 Mile House" style="display:block; width:92px; height:auto; border:0"></div>'
+        + '</td></tr></table>'
         + '</td></tr>');
 
       out.push('<tr><td style="padding:22px 28px 6px; font-size:15px; line-height:1.55">' + intro + '</td></tr>');
