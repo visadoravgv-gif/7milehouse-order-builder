@@ -204,7 +204,7 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
 .q-svc{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px}
 .q-opt{border-radius:999px; padding:7px 16px; font-size:13.5px; font-weight:700; text-align:center}
 .addr-grid{display:grid; grid-template-columns:2fr 1.4fr 70px 110px; gap:10px; margin-top:8px}
-.addr-grid .field{font-size:12.5px; font-weight:600; display:block}
+.addr-grid .field{font-size:13px; font-weight:600; display:block}
 .addr-grid input{margin-top:4px}
 #addr-state{text-transform:uppercase}
 @media (max-width:640px){ .addr-grid{grid-template-columns:1fr 1fr} .addr-street{grid-column:1 / -1} }
@@ -238,7 +238,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
       <button class="opt" data-service="fullservice"><strong>Full Service</strong><span>Staff &amp; setup included &middot; $1,500 min</span></button>
     </div>
     <div id="distance-row" style="margin-top:14px; display:none">
-      <label class="field" style="display:block; font-weight:600">Delivery / event address <span class="req-tag">*required</span>
+      <label class="field" style="display:block; font-size:13px; font-weight:600">Delivery / event address <span class="req-tag">*required</span>
         <span class="note" style="display:block; font-weight:400; margin-top:2px">We use this to calculate your delivery fee (distance from 7 Mile House in Brisbane).</span>
       </label>
       <div class="addr-grid">
@@ -248,7 +248,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
           <input type="text" id="addr-city" placeholder="e.g. San Francisco" autocomplete="address-level2"></label>
         <label class="field addr-state">State
           <input type="text" id="addr-state" value="CA" maxlength="2" autocomplete="address-level1"></label>
-        <label class="field addr-zip">ZIP <span class="note" style="display:inline">(optional)</span>
+        <label class="field addr-zip">ZIP <span style="font-weight:400; color:var(--ink-dim)">(optional)</span>
           <input type="text" id="addr-zip" placeholder="94005" inputmode="numeric" maxlength="10" autocomplete="postal-code"></label>
       </div>
       <button type="button" class="addr-btn" id="addr-btn" style="margin-top:10px">Calculate distance</button>
@@ -425,7 +425,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
           <label class="field">Event Time <span style="font-weight:400; color:var(--ink-dim)">(optional)</span>
             <input type="time" id="q-time">
           </label>
-          <div class="field" id="q-service-field" style="grid-column:1 / -1">Service type <span class="req-tag">*required</span>
+          <div class="field" id="q-service-field" style="grid-column:1 / -1; font-size:13px; font-weight:600">Service type <span class="req-tag">*required</span>
             <div class="q-svc" id="q-svc" role="group" aria-label="Service type">
               <button type="button" class="opt q-opt" data-service="pickup" aria-pressed="false">Pickup</button>
               <button type="button" class="opt q-opt" data-service="dropoff" aria-pressed="false">Drop-off</button>
