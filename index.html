@@ -771,7 +771,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     ]}
   ];
 
-  var BAR_GROUP = {label:"Bar (alcohol — confirm license covers off-site catering)", items:[
+  var BAR_GROUP = {label:"Bar", items:[
     {name:"Red Sangria (per gal)", desc:"House red sangria, by the gallon.", price:150},
     {name:"Cucumber Vodka Cooler (per gal)", desc:"A refreshing cucumber vodka cooler, by the gallon.", price:220},
     {name:"Mango Margarita (per gal)", desc:"Mango margarita, by the gallon.", price:220},
@@ -793,7 +793,6 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
   renderGroups("desserts-groups", DESSERTS_GROUPS);
   var bevEl = document.getElementById("bev-groups");
   renderGroups("bev-groups", BEV_GROUPS.concat([BAR_GROUP]));
-  bevEl.innerHTML = '<div class="alcbanner"><b>Check your license</b> before listing alcohol for catering delivery or pickup — rules vary by city and license type.</div>' + bevEl.innerHTML;
 
   // ---------------- Modifier helpers ----------------
   function computeModsDelta(idx, sizeIdx){
