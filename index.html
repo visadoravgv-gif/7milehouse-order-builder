@@ -237,7 +237,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     </div>
     <div id="distance-row" style="margin-top:14px; display:none">
       <label class="field" style="display:block; font-weight:600">Delivery / event address <span class="req-tag">*required</span>
-        <span class="note" style="display:block; font-weight:400; margin-top:2px">We use this to calculate your delivery fee (distance from 2800 Bayshore Blvd, Brisbane).</span>
+        <span class="note" style="display:block; font-weight:400; margin-top:2px">We use this to calculate your delivery fee (distance from 7 Mile House in Brisbane).</span>
       </label>
       <div class="addr-grid">
         <label class="field addr-street">Street address
@@ -817,7 +817,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
       if(miles > MAX_MILES){
         setStatus("About "+shown+" miles away — that is outside our standard 40-mile range. You can still request a quote and Vanessa will confirm the delivery fee.", "bad");
       } else {
-        setStatus("✓ About "+shown+" miles from 2800 Bayshore Blvd"+(res.d.driving ? " (driving)" : " (estimated)")+" — "+(state.distance==="within10" ? "within 10 miles." : "11–40 mile delivery rate.")+(state.distApprox ? " We couldn't pinpoint the exact street, so this is an estimate — Vanessa will confirm your delivery fee." : ""), state.distApprox ? "" : "ok");
+        setStatus("✓ About "+shown+" miles from 7 Mile House"+(res.d.driving ? " (driving)" : " (estimated)")+" — "+(state.distance==="within10" ? "within 10 miles." : "11–40 mile delivery rate.")+(state.distApprox ? " We couldn't pinpoint the exact street, so this is an estimate — Vanessa will confirm your delivery fee." : ""), state.distApprox ? "" : "ok");
       }
       // prefill the quote form's location
       var loc = document.getElementById("q-location");
@@ -910,7 +910,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
   });
   document.getElementById("disp-fill").addEventListener("click", function(){ state.disp.settings = state.guests; render(); });
 
-  var LOGO_URL = "https://visadoravgv-gif.github.io/7milehouse-order-builder/assets/logo.png";
+  var LOGO_URL = "https://visadoravgv-gif.github.io/7milehouse-order-builder/assets/logo-email.png";
   var SERVICE_LABELS = {pickup:"Pickup", dropoff:"Drop-off", fullservice:"Full Service"};
   function buildQuoteEmail(){
     var val = function(id){ var el = document.getElementById(id); return el ? el.value.trim() : ""; };
@@ -956,7 +956,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     if(state.service !== "pickup"){
       details.push(["Location", esc(location)]);
       var distTxt = state.distManual ? ((state.distance==="within10" ? "Within 10 miles" : "11\u201340 miles") + " (chosen by customer \u2014 please verify)")
-        : (state.distMiles!=null ? "About " + (Math.round(state.distMiles*10)/10).toFixed(1) + " miles from 2800 Bayshore Blvd (" + (state.distance==="within10" ? "within 10 miles" : "11\u201340 mile rate") + (state.distMiles>MAX_MILES ? " \u2014 OUTSIDE 40-MILE RANGE, confirm fee" : "") + (state.distApprox ? " \u2014 ESTIMATE from city/ZIP centre, please verify" : "") + ")" : "");
+        : (state.distMiles!=null ? "About " + (Math.round(state.distMiles*10)/10).toFixed(1) + " miles from 7 Mile House (" + (state.distance==="within10" ? "within 10 miles" : "11\u201340 mile rate") + (state.distMiles>MAX_MILES ? " \u2014 OUTSIDE 40-MILE RANGE, confirm fee" : "") + (state.distApprox ? " \u2014 ESTIMATE from city/ZIP centre, please verify" : "") + ")" : "");
       if(state.distAddr && state.distAddr !== location) distTxt += (distTxt ? "; " : "") + "distance calculated from: " + state.distAddr;
       if(distTxt) details.push(["Distance", esc(distTxt)]);
     }
@@ -1006,8 +1006,8 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
         + '<div style="font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#e8c98a; font-weight:bold">7 Mile House Catering</div>'
         + '<div style="font-family:Georgia,\'Times New Roman\',serif; font-size:26px; color:#ffffff; margin-top:6px">' + title + '</div>'
         + '</td>'
-        + '<td width="112" align="right" style="vertical-align:middle; padding-left:12px">'
-        + '<div style="background:#f7f1e6; border-radius:10px; padding:6px 8px; width:96px; text-align:center"><img src="' + LOGO_URL + '" width="92" alt="7 Mile House" style="display:block; width:92px; height:auto; border:0"></div>'
+        + '<td width="118" align="right" style="vertical-align:middle; padding-left:12px">'
+        + '<img src="' + LOGO_URL + '" width="106" alt="7 Mile House" style="display:block; width:106px; height:auto; border:0">'
         + '</td></tr></table>'
         + '</td></tr>');
 
