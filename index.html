@@ -218,6 +218,16 @@ button.barcard{appearance:none; -webkit-appearance:none; width:100%; font:inheri
 /* embedded mode (parent page sends viewport info) */
 html.embedded .ticket{position:absolute; bottom:auto}
 html.embedded .modal-overlay{position:absolute; inset:auto; left:0; right:0}
+/* remove-item confirmation */
+.confirm-overlay{align-items:center}
+.confirm-box{background:var(--bg); border-radius:14px; max-width:360px; width:100%; margin:auto; padding:20px 20px 16px; box-shadow:0 20px 60px rgba(0,0,0,.35); text-align:center}
+.confirm-box p{margin:0 0 16px; font-size:15px; line-height:1.4}
+.confirm-actions{display:flex; gap:10px; justify-content:center}
+.confirm-actions button{font:inherit; font-weight:700; font-size:13.5px; border-radius:999px; padding:10px 18px; cursor:pointer}
+.confirm-keep{background:var(--surface-2); color:var(--ink); border:1px solid var(--line)}
+.confirm-yes{background:var(--brick); color:var(--brick-ink); border:none}
+#q-submit.is-blocked{opacity:.5}
+.q-min-warn{color:var(--warn); font-weight:600; font-size:13px; margin-top:8px}
 html.embedded .viewbar, html.embedded .jumpnav{position:relative; top:auto}
 html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
 </style>
@@ -437,6 +447,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
         <label class="field" style="margin-top:12px">Event Description <span style="font-weight:400; color:var(--ink-dim)">(optional)</span>
           <textarea id="q-desc" placeholder="Tell us a bit about the event — occasion, guest count, anything we should know."></textarea>
         </label>
+        <div class="q-min-warn" id="q-min-warn" style="display:none"></div>
         <div class="info-line" id="q-error" style="color:var(--warn)"></div>
         <button class="ticket-cta" id="q-submit" type="button" style="margin-top:12px">Request This Quote</button>
       </div>
@@ -445,6 +456,17 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
         Vanessa typically responds within 24 hours.
         <span id="quote-confirm-note"></span>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== REMOVE-ITEM CONFIRMATION ===================== -->
+<div class="modal-overlay confirm-overlay" id="confirm-overlay" aria-hidden="true">
+  <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-msg">
+    <p id="confirm-msg">Remove this item from your order?</p>
+    <div class="confirm-actions">
+      <button type="button" class="confirm-keep" id="confirm-keep">Keep it</button>
+      <button type="button" class="confirm-yes" id="confirm-yes">Remove</button>
     </div>
   </div>
 </div>
@@ -712,6 +734,52 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
   });
   for(var initIdx=0; initIdx<ALL_ITEMS.length; initIdx++){ updateItemButton(initIdx); }
 
+  // ---------------- Saved order (survives a page refresh) ----------------
+  var SAVE_KEY = "mh-order-v1", SAVE_DAYS = 7, restoring = true;
+  var SAVE_FIELDS = ["q-name","q-email","q-phone","q-date","q-time","q-desc","addr-street","addr-city","addr-state","addr-zip","guest-count"];
+  function storage(){ try { var t = "__mh"; localStorage.setItem(t,t); localStorage.removeItem(t); return localStorage; } catch(e){ return null; } }
+  function saveOrder(){
+    if(restoring) return;
+    var ls = storage(); if(!ls) return;
+    if(document.getElementById("quote-success").style.display === "block"){ ls.removeItem(SAVE_KEY); return; }
+    var fields = {};
+    SAVE_FIELDS.forEach(function(id){ var el = document.getElementById(id); if(el) fields[id] = el.value; });
+    var st = document.getElementById("addr-status");
+    try {
+      ls.setItem(SAVE_KEY, JSON.stringify({
+        saved: Date.now(), cart: state.cart, disp: state.disp, service: state.service, guests: state.guests,
+        distance: state.distance, distMiles: state.distMiles, distManual: state.distManual, distApprox: state.distApprox, distAddr: state.distAddr,
+        addrStatus: st ? st.textContent : "", addrStatusCls: st ? st.className : "", fields: fields
+      }));
+    } catch(e){}
+  }
+  function clearSavedOrder(){ var ls = storage(); if(ls) ls.removeItem(SAVE_KEY); }
+  function restoreOrder(){
+    var ls = storage(); if(!ls) return;
+    var d; try { d = JSON.parse(ls.getItem(SAVE_KEY) || "null"); } catch(e){ d = null; }
+    if(!d || !d.saved || Date.now() - d.saved > SAVE_DAYS*864e5){ ls.removeItem(SAVE_KEY); return; }
+    Object.keys(d.fields || {}).forEach(function(id){ var el = document.getElementById(id); if(el && typeof d.fields[id] === "string") el.value = d.fields[id]; });
+    if(d.cart && typeof d.cart === "object") Object.keys(d.cart).forEach(function(k){
+      var c = d.cart[k];
+      if(c && typeof c.name === "string" && typeof c.unitPrice === "number" && c.qty > 0) state.cart[k] = c;
+    });
+    if(d.disp) ["settings","sternos","chafing","cloth"].forEach(function(k){ if(d.disp[k] >= 0) state.disp[k] = d.disp[k]|0; });
+    state.guests = Math.max(0, parseInt(document.getElementById("guest-count").value,10) || 0);
+    if(d.service){
+      var b = document.querySelector('#service-opts .opt[data-service="'+d.service+'"]');
+      if(b) b.click();
+    }
+    if(d.distance === "within10" || d.distance === "over10"){
+      state.distance = d.distance; state.distMiles = typeof d.distMiles === "number" ? d.distMiles : null;
+      state.distManual = !!d.distManual; state.distApprox = !!d.distApprox; state.distAddr = d.distAddr || "";
+      var st = document.getElementById("addr-status");
+      if(st){ st.textContent = d.addrStatus || ""; st.className = d.addrStatusCls || "addr-status"; }
+      if(state.distManual){ document.getElementById("distance-select").value = state.distance; document.getElementById("addr-manual-wrap").style.display = "block"; }
+    }
+  }
+  document.addEventListener("input", function(e){ if(e.target && SAVE_FIELDS.indexOf(e.target.id) >= 0) saveOrder(); });
+  document.addEventListener("change", function(e){ if(e.target && SAVE_FIELDS.indexOf(e.target.id) >= 0) saveOrder(); });
+
   // ---------------- STATE ----------------
   var state = {
     service: null, distance: null, distMiles: null, distManual: false, distApprox: false, distAddr: "", order: "alacarte", guests: 25,
@@ -912,12 +980,33 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     if(stepBtn){
       var key = stepBtn.getAttribute("data-key");
       var delta = parseInt(stepBtn.getAttribute("data-cartstep"),10);
+      if(delta < 0 && state.cart[key].qty <= 1){ confirmRemove(key); return; }
       state.cart[key].qty = Math.max(1, state.cart[key].qty + delta);
       render(); return;
     }
     var rmBtn = e.target.closest("[data-remove]");
-    if(rmBtn){ delete state.cart[rmBtn.getAttribute("data-remove")]; render(); }
+    if(rmBtn){ confirmRemove(rmBtn.getAttribute("data-remove")); }
   });
+
+  // Ask before removing an item (used by the Remove button and by "−" at quantity 1)
+  var confirmOverlay = document.getElementById("confirm-overlay"), confirmKey = null;
+  function confirmRemove(key){
+    var c = state.cart[key]; if(!c) return;
+    confirmKey = key;
+    var nameEl = document.createElement("b"); nameEl.textContent = c.name;
+    var msg = document.getElementById("confirm-msg");
+    msg.textContent = "Remove "; msg.appendChild(nameEl); msg.appendChild(document.createTextNode(" from your order?"));
+    confirmOverlay.classList.add("open"); confirmOverlay.setAttribute("aria-hidden","false");
+    document.getElementById("confirm-keep").focus();
+  }
+  function closeConfirm(){ confirmKey = null; confirmOverlay.classList.remove("open"); confirmOverlay.setAttribute("aria-hidden","true"); }
+  document.getElementById("confirm-yes").addEventListener("click", function(){
+    if(confirmKey && state.cart[confirmKey]) delete state.cart[confirmKey];
+    closeConfirm(); render();
+  });
+  document.getElementById("confirm-keep").addEventListener("click", closeConfirm);
+  confirmOverlay.addEventListener("click", function(e){ if(e.target===confirmOverlay) closeConfirm(); });
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape" && confirmKey) closeConfirm(); });
 
   document.getElementById("guest-count").addEventListener("input", function(e){
     state.guests = Math.max(0, parseInt(e.target.value,10) || 0); render();
@@ -1098,6 +1187,15 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
       errEl.textContent = "Please choose a service type: Pickup, Drop-off or Full Service.";
       return;
     }
+    if(!Object.keys(state.cart).length){
+      errEl.textContent = "Please add at least one item to your order before requesting a quote.";
+      return;
+    }
+    var minInfo = minimumInfo();
+    if(minInfo.short > 0){
+      errEl.textContent = "Your food subtotal is " + money(subtotal()) + ". " + minInfo.label + " orders have a " + money(minInfo.min) + " minimum, so please add " + money(minInfo.short) + " more, or choose a different service type.";
+      return;
+    }
     if(state.service !== "pickup"){
       var ga = getAddr();
       if(!ga.street || !ga.city){ errEl.textContent = "Please enter the delivery street address and city."; return; }
@@ -1133,6 +1231,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
           : "We couldn't send you a confirmation copy, but Vanessa has your request.";
         document.getElementById("quote-form-wrap").style.display = "none";
         document.getElementById("quote-success").style.display = "block";
+        clearSavedOrder();
       }, function(){
         submitBtn.disabled = false;
         submitBtn.textContent = idleLabel;
@@ -1155,6 +1254,10 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     var names = {};
     Object.keys(state.cart).forEach(function(k){ names[state.cart[k].baseName] = true; });
     return Object.keys(names).length;
+  }
+  function minimumInfo(){
+    var min = state.service==="fullservice" ? 1500 : (state.service==="dropoff" ? 300 : 0);
+    return {min:min, short: Math.max(0, min - subtotal()), label: state.service==="fullservice" ? "Full Service" : "Drop-off"};
   }
   function disposablesCost(){ return state.disp.settings*1 + state.disp.sternos*5 + state.disp.chafing*20 + state.disp.cloth*5; }
 
@@ -1246,6 +1349,15 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     else if(!state.service) left += ' · choose a service type for fees';
     else if((state.service==="dropoff"||state.service==="fullservice") && !state.distance) left += '<br><span class="ticket-warn">Enter delivery address for fees</span>';
     document.getElementById("ticket-left").innerHTML = left;
+
+    var minWarn = document.getElementById("q-min-warn"), mi = minimumInfo();
+    if(mi.short > 0){
+      minWarn.textContent = mi.label + " orders have a " + money(mi.min) + " minimum. Add " + money(mi.short) + " more to request this quote.";
+      minWarn.style.display = "";
+    } else { minWarn.style.display = "none"; minWarn.textContent = ""; }
+    if(mi.short === 0 && /minimum/.test(document.getElementById("q-error").textContent)) document.getElementById("q-error").textContent = "";
+    document.getElementById("q-submit").classList.toggle("is-blocked", mi.short > 0);
+    saveOrder();
 
     Array.prototype.forEach.call(document.querySelectorAll("#q-svc .q-opt"), function(b){
       b.setAttribute("aria-pressed", b.getAttribute("data-service")===state.service ? "true" : "false");
@@ -1713,6 +1825,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     var top = Math.max(0, vp.top), bottom = Math.min(docH, vp.top + vp.height);
     ticketEl.style.top = Math.max(0, bottom - ticketEl.offsetHeight) + "px";
     barOverlay.style.top = top + "px"; barOverlay.style.height = Math.max(0, bottom - top) + "px";
+    confirmOverlay.style.top = top + "px"; confirmOverlay.style.height = Math.max(0, bottom - top) + "px";
     modalBoxEl.style.maxHeight = Math.max(240, vp.height - 40) + "px";
     var inset = vp.inset || 0;
     stick(viewbarEl, inset);
@@ -1731,6 +1844,7 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     setInterval(postHeight, 700); // cheap safety net for late-loading fonts/images
     toParent({type:"mh-hello"}); postHeight();
     new MutationObserver(function(){ if(vp) applyViewport(); }).observe(barOverlay, {attributes:true, attributeFilter:["class"]});
+    new MutationObserver(function(){ if(vp) applyViewport(); }).observe(confirmOverlay, {attributes:true, attributeFilter:["class"]});
     if(jumpEl) jumpEl.addEventListener("click", function(e){
       var a = e.target.closest && e.target.closest("a[href^='#']");
       if(!a || !embedded) return;
@@ -1741,6 +1855,10 @@ html.embedded, html.embedded body{scroll-behavior:auto; overflow:hidden}
     });
   }
 
+  // ---------------- Keep the order after a refresh ----------------
+  // Saved in this browser only (localStorage). Cleared after a quote is sent, and ignored after 7 days.
+  restoreOrder();
+  restoring = false;
   setView("menu");
 })();
 </script>
