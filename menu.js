@@ -1137,6 +1137,28 @@ window.MENU = {
      ]
     },
     {
+     "name": "Brisket Sliders",
+     "desc": "Our super tender 12-hour smoked brisket with BBQ sauce and pickles in Hawaiian rolls. Serve immediately or keep this dish warm in a chafing dish or with a warming light.",
+     "sizes": [
+      {
+       "label": "25 pc",
+       "price": 160
+      },
+      {
+       "label": "50 pc",
+       "price": 320
+      },
+      {
+       "label": "75 pc",
+       "price": 480
+      },
+      {
+       "label": "100 pc",
+       "price": 640
+      }
+     ]
+    },
+    {
      "name": "Shrimp Scampi",
      "desc": "Shrimp scampi with pasta.",
      "sizes": [
