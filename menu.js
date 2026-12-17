@@ -1475,6 +1475,19 @@ window.MENU = {
        "price": 190
       }
      ]
+    },
+    {
+     "name": "Pancit Bihon",
+     "sizes": [
+      {
+       "label": "Full Tray",
+       "price": 95
+      },
+      {
+       "label": "Full Tray with Shrimp",
+       "price": 110
+      }
+     ]
     }
    ]
   },
@@ -1528,6 +1541,24 @@ window.MENU = {
      "desc": "Texas-style crusted beef brisket, smoked for 12 hours — so tender you won't need a knife.",
      "price": 280,
      "info": "Feeds 30–50 people, depending on other entrées served."
+    },
+    {
+     "name": "Smoked Beef Brisket (uncut, by the pound)",
+     "desc": "Slow-smoked in-house and served hot: whole, unsliced, and sealed in foil with its natural juices.\n\nCHOOSE YOUR CUT\n- Lean (Flat): tender, beefy, less fat\n- Marbled (Point): rich, juicy, well-marbled\n- Whole: both halves, lean + marbled\n\nHOW PRICING WORKS\nYOU PAY A DEPOSIT TODAY. Brisket sizes vary, so once yours is cooked, we'll weigh it and send an invoice for the balance (final price minus your deposit).\n- Half: $38/lb, about 4–6 lbs cooked, typically $150–$230 ($100 deposit)\n- Whole: $35/lb, about 8–11 lbs cooked, typically $280–$385 ($200 deposit)\n\nGOOD TO KNOW\n- Your payment today is a deposit. We will invoice you the difference once we have the total weight.\n- Advance order required. Cuts subject to availability.\n- Keep wrapped until serving. Reheat on low if needed.\n- Slice against the grain just before serving.",
+     "sizes": [
+      {
+       "label": "Half Brisket DEPOSIT (4–6 lbs; Lean/Flat)",
+       "price": 100
+      },
+      {
+       "label": "Half Brisket DEPOSIT (4–6 lbs; Marbled/Point)",
+       "price": 100
+      },
+      {
+       "label": "Full Brisket DEPOSIT (8–11 lbs; both Lean + Marbled)",
+       "price": 200
+      }
+     ]
     },
     {
      "name": "Smoked Brontosaurus Ribs",
@@ -1972,6 +2003,19 @@ window.MENU = {
     {
      "label": "Full Order",
      "price": 120
+    }
+   ]
+  },
+  {
+   "name": "Dinner Rolls",
+   "sizes": [
+    {
+     "label": "25 pc",
+     "price": 19
+    },
+    {
+     "label": "50 pc",
+     "price": 38
     }
    ]
   }
